@@ -9,6 +9,8 @@ use Jkudish\LaravelAiLibrarium\Exceptions\SelectionException;
 use Jkudish\LaravelAiLibrarium\Facades\Librarium;
 use Jkudish\LaravelAiLibrarium\LibrariumManager;
 use Jkudish\LaravelAiLibrarium\PendingResearch;
+use Jkudish\LaravelAiLibrarium\Profile;
+use Jkudish\LaravelAiLibrarium\SourceCatalog;
 
 it('plans the new surface without calls or storage and preserves input', function (): void {
     config([
@@ -64,6 +66,28 @@ it('reports all shared sources and preserves driver validation', function (): vo
     expect(Librarium::sources()['sources'])->toHaveCount(16)->and(Librarium::sources()['engines'])->toHaveCount(6);
     config(['librarium.sources.firecrawl.key' => "unsafe\nkey"]);
     expect(fn () => Librarium::research('q')->only(['firecrawl'])->dryRun())->toThrow(ValidationException::class);
+    Http::assertNothingSent();
+});
+
+it('keeps registered collectors limited to supported engines and explicit custom URLs', function (): void {
+    config(['librarium.engines.collector' => 'searchapi']);
+    $profile = app(SourceCatalog::class)->profile('chatgpt', 'quick');
+    app(LibrariumManager::class)->extendCollector('firecrawl', fn (string $engine, array $settings): Profile => $profile);
+    config([
+        'librarium.engines.collector' => 'firecrawl',
+        'librarium.engines.key' => 'test-firecrawl-key',
+        'librarium.engines.custom.example-ai' => ['url' => 'https://example.com/ai'],
+    ]);
+
+    $engines = array_column(Librarium::sources()['engines'], null, 'id');
+    expect($engines['chatgpt']['configured'])->toBeTrue()
+        ->and($engines['example-ai']['configured'])->toBeTrue()
+        ->and($engines['bing-ai-mode']['configured'])->toBeFalse()
+        ->and($engines['bing-ai-mode']['prices'])->toBe([]);
+    expect(fn () => Librarium::research('q')->only(['bing-ai-mode'])->dryRun())
+        ->toThrow(SelectionException::class, 'not_configured');
+    expect(fn () => Librarium::research('q')->only(['chatgpt'])->options(['bing-ai-mode' => ['locale' => 'en-US']])->dryRun())
+        ->toThrow(ValidationException::class, 'Source variant unavailable in PHP.');
     Http::assertNothingSent();
 });
 

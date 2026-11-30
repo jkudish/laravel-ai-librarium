@@ -73,7 +73,7 @@ final class SourceCatalog
                 && ($options[$id]['collector'] ?? $collector) === 'dataforseo') {
                 $settings['key'] = DataForSeoCredential::encode($this->config->get('services.dataforseo.login'), $this->config->get('services.dataforseo.password'));
             }
-            $available = ! $engine || (is_string($collector) && (isset($this->collectors[$collector]) || isset($bindings[$entry['collectors'][$collector]['php'] ?? ''])));
+            $available = ! $engine || (is_string($collector) && ($this->hasRegisteredCollector($entry, $settings) || isset($bindings[$entry['collectors'][$collector]['php'] ?? ''])));
             $items[$id] = [
                 'configured' => ($settings['enabled'] ?? true) !== false && filled($settings['key'] ?? null) && (! $engine || is_string($collector) && $available),
                 'deep' => isset($entry['variants']['deep']) || isset($settings['deep']),
@@ -190,7 +190,7 @@ final class SourceCatalog
                 throw ValidationException::withMessages(['options.'.$id => 'Engine credentials, collector and URL belong in configuration.']);
             }
             $collector = $settings['collector'] ?? null;
-            if (is_string($collector) && isset($this->collectors[$collector])) {
+            if (is_string($collector) && $this->hasRegisteredCollector($entry, $settings)) {
                 $profile = ($this->collectors[$collector])($id, array_replace($settings, $overrides));
                 $errors = $this->profiles->reasons($profile, ! $validateOnly);
                 if ($errors !== []) {
@@ -281,6 +281,19 @@ final class SourceCatalog
         }
 
         return $profile;
+    }
+
+    /**
+     * @param  CatalogEntry  $entry
+     * @param  array<string, mixed>  $settings
+     */
+    private function hasRegisteredCollector(array $entry, array $settings): bool
+    {
+        $collector = $settings['collector'] ?? null;
+
+        // Registration supplies an implementation, not support for every catalog engine.
+        return is_string($collector) && isset($this->collectors[$collector])
+            && (isset($entry['collectors'][$collector]) || (($entry['collectors'] ?? []) === [] && filled($settings['url'] ?? null)));
     }
 
     /** @return array<string, array<string, mixed>> */
