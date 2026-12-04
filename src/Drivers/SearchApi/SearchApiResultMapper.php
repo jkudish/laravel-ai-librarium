@@ -570,7 +570,7 @@ final readonly class SearchApiResultMapper
     private function renderTable(mixed $headers, mixed $rows): ?string
     {
         $line = fn (mixed $cells): ?string => is_array($cells) && array_is_list($cells) && $cells !== []
-            ? '| '.implode(' | ', array_map(fn (mixed $cell): string => str_replace(['|', "\n"], ['\|', ' '], $this->str($cell) ?? ''), $cells)).' |'
+            ? '| '.implode(' | ', array_map(fn (mixed $cell): string => str_replace(['\\', '|', "\r\n", "\r", "\n"], ['\\\\', '\\|', ' ', ' ', ' '], $this->str($cell) ?? ''), $cells)).' |'
             : null;
         $head = $line($headers);
         $body = array_values(array_filter(array_map($line, is_array($rows) ? $rows : [])));
