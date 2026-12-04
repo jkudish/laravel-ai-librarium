@@ -214,7 +214,7 @@ it('falls back to typed text blocks when the surface Markdown is incomplete and 
             // Google AI Mode product comparisons: headers and rows, no answer.
             ['type' => 'table', 'table' => [
                 'headers' => ['Tool', 'Best for'],
-                'rows' => [['Acme Cull', 'Speed | volume'], ['Orbit Sort', 'Local']],
+                'rows' => [['Acme Cull', 'Speed | volume'], ['Orbit Sort', 'Local'], ['Path \\| comparison', "First\r\nsecond\rthird\nfourth"]],
             ]],
         ],
         'reference_links' => [],
@@ -227,6 +227,7 @@ it('falls back to typed text blocks when the surface Markdown is incomplete and 
         ->toContain('- Point one')
         ->toContain('- Point two')
         ->toContain("| Tool | Best for |\n| --- | --- |\n| Acme Cull | Speed \\| volume |\n| Orbit Sort | Local |")
+        ->toContain('| Path \\\\\\| comparison | First second third fourth |')
         ->not->toContain('broken')
         ->and($result->model)->toBeNull()
         ->and($result->citations)->toBeEmpty()
