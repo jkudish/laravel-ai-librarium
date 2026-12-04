@@ -76,8 +76,10 @@ storage. Any drift invalidates it. It performs no installation, provider call,
 release, deployment or GitHub status write.
 
 Open the authorized draft PR to the candidate branch and request independent
-review. Only a separate human approval of its full lowercase SHA permits
-`pr:signoff`. This worker must never run signoff. Signoff grants no merge or
+review. Joey's approval of that pull request approves its current head for
+`pr:signoff`; pass that head's full lowercase SHA and ask again only if the head
+changed after he approved. This worker must never run signoff without that
+approval. Signoff grants no merge or
 publication authority. Inspect the package archive to exclude credentials,
 vendor, tests, tools, local environment files and composer.lock.
 
