@@ -134,9 +134,9 @@ it('sends the grounded OpenRouter budget, endpoint pin, max_price, Exa mode, and
                 'allow_fallbacks' => false,
             ]
             && ! array_key_exists('reasoning', $body)
-            && ! str_contains($request->body(), 'cache_control')
-            && is_string(data_get($body, 'messages.0.content'))
-            && str_contains((string) json_encode($body), 'Bound this grounded OpenRouter answer.');
+            && collect($body['messages'])->where('role', '!=', 'system')->every(fn (array $message): bool => ! str_contains(json_encode($message, JSON_THROW_ON_ERROR), 'cache_control'))
+            && data_get($body, 'messages.1.role') === 'user'
+            && data_get($body, 'messages.1.content') === 'Bound this grounded OpenRouter answer.';
     });
     Http::assertSentCount(2);
 })->with([
