@@ -211,6 +211,11 @@ it('falls back to typed text blocks when the surface Markdown is incomplete and 
                 ['answer' => 'Point one'],
                 ['answer' => 'Point two'],
             ]],
+            // Google AI Mode product comparisons: headers and rows, no answer.
+            ['type' => 'table', 'table' => [
+                'headers' => ['Tool', 'Best for'],
+                'rows' => [['Acme Cull', 'Speed | volume'], ['Orbit Sort', 'Local']],
+            ]],
         ],
         'reference_links' => [],
     ])]);
@@ -221,6 +226,7 @@ it('falls back to typed text blocks when the surface Markdown is incomplete and 
         ->toContain('A concise answer.')
         ->toContain('- Point one')
         ->toContain('- Point two')
+        ->toContain("| Tool | Best for |\n| --- | --- |\n| Acme Cull | Speed \\| volume |\n| Orbit Sort | Local |")
         ->not->toContain('broken')
         ->and($result->model)->toBeNull()
         ->and($result->citations)->toBeEmpty()

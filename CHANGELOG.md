@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- SearchAPI surfaces render a `table` text block that has no `answer` (Google
+  AI Mode product comparisons since SearchAPI's December 2026 changelog) as a
+  Markdown table from its `headers` and `rows`. Before, the text-block
+  fallback dropped it, and the brands in the comparison with it.
 - Keep Anthropic's rate-limit headers in captured evidence:
   `anthropic-ratelimit-{requests,tokens,input-tokens,output-tokens}-remaining`
   and `-reset`, so a consumer can wait for the reset of an exhausted limit
