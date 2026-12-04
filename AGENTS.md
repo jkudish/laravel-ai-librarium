@@ -52,12 +52,13 @@ receipt. Never add install, live test, provider/network, publication, release,
 deployment, database, Node, or application-owned steps to this plan without
 separate authorization.
 
-After the branch is pushed and an open PR points to the same exact head, a human
-must separately approve the full lowercase SHA before running:
+After the branch is pushed and an open PR points to the same exact head, Joey's approval of that pull request approves its current head. Pass that head's full lowercase SHA to:
 
 ```bash
 composer pr:signoff -- --approved-sha <full-lowercase-sha>
 ```
+
+Ask him again only when the head changed after he approved.
 
 Use the canonical `basecamp/gh-signoff` extension. Keep `GH_SIGNOFF_TOKEN`
 dedicated to this repository with Contents read, Pull requests read, and Commit
