@@ -544,6 +544,12 @@ final readonly class SearchApiResultMapper
             return "### {$answer}";
         }
 
+        // Google AI Mode table blocks (product comparisons) carry only
+        // headers and rows, no answer; Bing Copilot's also carry an answer.
+        if ($type === 'table' && $answer === null) {
+            return $this->renderTable(data_get($block, 'table.headers'), data_get($block, 'table.rows'));
+        }
+
         if (in_array($type, ['unordered_list', 'ordered_list'], true)) {
             $items = collect($this->records(data_get($block, 'items')))
                 ->map(fn (array $item): ?string => $this->renderSurfaceBlock($item))
@@ -558,6 +564,22 @@ final readonly class SearchApiResultMapper
         }
 
         return $answer;
+    }
+
+    /** A Markdown table from a table block's headers and rows, or null when it has no cells. */
+    private function renderTable(mixed $headers, mixed $rows): ?string
+    {
+        $line = fn (mixed $cells): ?string => is_array($cells) && array_is_list($cells) && $cells !== []
+            ? '| '.implode(' | ', array_map(fn (mixed $cell): string => str_replace(['\\', '|', "\r\n", "\r", "\n"], ['\\\\', '\\|', ' ', ' ', ' '], $this->str($cell) ?? ''), $cells)).' |'
+            : null;
+        $head = $line($headers);
+        $body = array_values(array_filter(array_map($line, is_array($rows) ? $rows : [])));
+        if ($head === null && $body === []) {
+            return null;
+        }
+        $separator = $head === null ? [] : ['|'.str_repeat(' --- |', count((array) $headers))];
+
+        return implode("\n", [...($head === null ? [] : [$head]), ...$separator, ...$body]);
     }
 
     private function evidenceUrl(mixed $value): ?string
