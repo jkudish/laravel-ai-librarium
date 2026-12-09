@@ -628,14 +628,13 @@ readonly class DataForSeoDriver implements DefinesSpendingBound, Driver
             default => ['live'],
         };
         $keyword = is_array($data) ? ($data['keyword'] ?? null) : null;
-        $decodedKeyword = is_string($keyword) ? rawurldecode($keyword) : null;
+        $decodedKeyword = is_string($keyword) ? rawurldecode($keyword) : '';
         $keywordValid = is_string($keyword)
             && trim($keyword) !== ''
             && ($request instanceof DriverRequest
                 ? in_array($keyword, [$request->prompt, rawurlencode($request->prompt)], true)
                 : mb_strlen($keyword) <= $descriptor['max_chars']
-                    || (is_string($decodedKeyword)
-                        && rawurlencode($decodedKeyword) === $keyword
+                    || (rawurlencode($decodedKeyword) === $keyword
                         && mb_strlen($decodedKeyword) <= $descriptor['max_chars']));
         if (! is_array($data) || array_is_list($data)
             || ($data['api'] ?? null) !== $descriptor['api']
