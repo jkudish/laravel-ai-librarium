@@ -220,6 +220,7 @@ it('owns the deterministic offline package plan, repository, and PHP policy', fu
     $workflow = new PrWorkflow(prRunner()['run'], ['PATH' => '/usr/bin']);
 
     expect(PrWorkflow::CHECK_STEPS)->toBe([
+        ['command' => 'bash', 'arguments' => ['scripts/secret-diff-scan']],
         ['command' => 'composer', 'arguments' => ['validate', '--strict']],
         ['command' => 'composer', 'arguments' => ['check-platform-reqs']],
         ['command' => 'composer', 'arguments' => ['test']],
@@ -306,6 +307,7 @@ it('stops at the first failed ordered check and writes no receipt', function ():
         fn (array $call): bool => ($call['options']['inherit'] ?? false) === true,
     ));
     expect(array_map(fn (array $call): string => $call['command'].' '.implode(' ', $call['arguments']), $inherited))->toBe([
+        'bash scripts/secret-diff-scan',
         'composer validate --strict',
         'composer check-platform-reqs',
         'composer test',
@@ -585,6 +587,7 @@ it('reruns every credential-free check in order and stops before signoff when on
         fn (array $call): bool => ($call['options']['inherit'] ?? false) === true && $call['command'] !== 'gh',
     ));
     expect(array_map(fn (array $call): string => $call['command'].' '.implode(' ', $call['arguments']), $checkCalls))->toBe([
+        'bash scripts/secret-diff-scan',
         'composer validate --strict',
         'composer check-platform-reqs',
         'composer test',

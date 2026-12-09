@@ -17,6 +17,7 @@ final class PrWorkflow
 
     /** @var list<array{command: string, arguments: list<string>}> */
     public const CHECK_STEPS = [
+        ['command' => 'bash', 'arguments' => ['scripts/secret-diff-scan']],
         ['command' => 'composer', 'arguments' => ['validate', '--strict']],
         ['command' => 'composer', 'arguments' => ['check-platform-reqs']],
         ['command' => 'composer', 'arguments' => ['test']],

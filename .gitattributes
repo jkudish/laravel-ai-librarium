@@ -4,6 +4,7 @@
 /.agents export-ignore
 /tests export-ignore
 /tools export-ignore
+/scripts export-ignore
 /build export-ignore
 /vendor export-ignore
 .env* export-ignore
