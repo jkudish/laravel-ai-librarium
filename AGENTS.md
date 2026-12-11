@@ -52,6 +52,11 @@ receipt. Never add install, live test, provider/network, publication, release,
 deployment, database, Node, or application-owned steps to this plan without
 separate authorization.
 
+The one network exception is the first step, `scripts/secret-diff-scan`: it
+downloads the pinned, SHA-256-checked gitleaks release from GitHub into the
+candidate `HOME` cache, then scans only `origin/main..HEAD`. Without network it
+exits 2 and the check fails; it never passes unscanned.
+
 After the branch is pushed and an open PR points to the same exact head, Joey's approval of that pull request approves its current head. Pass that head's full lowercase SHA to:
 
 ```bash
