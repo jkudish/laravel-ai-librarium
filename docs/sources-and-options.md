@@ -268,7 +268,7 @@ configure your plan's per-credit rate in `ai-pricing.prices` (async base
 credits; live and SERP calls add 2). A free plan allows one concurrent request:
 a second one fails with `cloro.rate_limited` and is not retried.
 
-## SpecStream (spec 1.5)
+## SpecStream (spec 1.4)
 
 `specstream` quick makes one `POST https://api.specstream.ai/v1/web-search`
 with `q` and `speed` (no `num`, so no extra result blocks). When SpecStream

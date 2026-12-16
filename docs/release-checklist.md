@@ -24,7 +24,7 @@ composer update --prefer-stable --no-interaction --prefer-dist
 Retain PHP/Composer versions and resolved package inventory with the candidate
 evidence. Do not commit the library's lock file. Tests must prevent provider
 traffic. Shared selection, valid/invalid Runs, and run-store contract fixtures
-come from `jkudish/librarium-spec` `^1.5`. Release 1.5.0 of the shared spec must
+come from `jkudish/librarium-spec` `^1.4`. Release 1.4.0 of the shared spec must
 be published before releasing this package. Read the shared unencrypted folder
 fixture and prove quick/queued-deep/find/refresh smoke tests through all stores.
 

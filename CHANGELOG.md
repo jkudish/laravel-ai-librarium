@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Add the `specstream` research source (librarium-spec 1.5): quick is
+- Add the `specstream` research source (librarium-spec 1.4): quick is
   SpecStream's Search API (`speed: default | fast`, priced as
   `specstream:search` / `specstream:search-fast`), deep is a durable SpecStream
   research report (`report_depth: quick | standard | deep`, priced as
@@ -14,7 +14,7 @@
 - A grounded-answer search endpoint may now return a search-only result (no
   answer, its results as citations) without being rejected as outside its
   binding. Diagnostics read a provider code nested at `data.error.code`.
-- Require `jkudish/librarium-spec` `^1.5` (release 1.5.0 must be published
+- Require `jkudish/librarium-spec` `^1.4` (release 1.4.0 must be published
   first). The SpecStream pricing identities need laravel-ai-pricing snapshot
   v22; until it is released they quote as unavailable unless configured in
   `ai-pricing.prices`.
