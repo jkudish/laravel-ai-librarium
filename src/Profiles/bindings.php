@@ -13,6 +13,7 @@ use Jkudish\LaravelAiLibrarium\Drivers\Exa\ExaSearchDriver;
 use Jkudish\LaravelAiLibrarium\Drivers\Gemini\GeminiDeepDriver;
 use Jkudish\LaravelAiLibrarium\Drivers\Jina\JinaSearchDriver;
 use Jkudish\LaravelAiLibrarium\Drivers\Kagi\KagiFastGptDriver;
+use Jkudish\LaravelAiLibrarium\Drivers\Keenable\KeenableSearchDriver;
 use Jkudish\LaravelAiLibrarium\Drivers\LaravelAi\LaravelAiDriver;
 use Jkudish\LaravelAiLibrarium\Drivers\OpenAi\OpenAiResearchDriver;
 use Jkudish\LaravelAiLibrarium\Drivers\Parallel\ParallelResearchDriver;
@@ -990,6 +991,21 @@ return [
             'enabled' => true,
             'options' => [],
             'credential' => config('services.jina.key'),
+        ],
+        'keenable-search' => [
+            'driver' => KeenableSearchDriver::class,
+            'provider' => 'keenable',
+            'model' => null,
+            'result_kind' => 'search_results',
+            'grounding' => 'none',
+            'observation' => 'api_output',
+            'corpora' => ['web'],
+            'retrieval_methods' => ['search_endpoint'],
+            'prompt' => '{{ query }}',
+            'enabled' => true,
+            'options' => [],
+            'credential' => config('services.keenable.key'),
+            'pricing' => ['provider' => 'keenable', 'model' => 'search', 'usage' => ['requests' => 1], 'conservative' => true],
         ],
         'serpapi' => [
             'driver' => SerpApiDriver::class,
