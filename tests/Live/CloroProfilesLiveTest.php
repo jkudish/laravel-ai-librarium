@@ -36,7 +36,7 @@ it('collects each Cloro surface and SERP once', function (string $source, array 
         ->and($result['cost']['reported'])->toBeNull()
         ->and($evidence)->not->toBeEmpty();
 
-    if ($source === 'google') {
+    if (in_array($source, ['google', 'bing'], true)) {
         expect($result['observation'])->toBe('api')->and($result['citations'])->not->toBeEmpty();
     } else {
         expect($result['provenance']['collector'])->toBe('cloro')
@@ -61,4 +61,6 @@ it('collects each Cloro surface and SERP once', function (string $source, array 
     'bing ai mode live' => ['bing-ai-mode', ['priority' => 'live'], 'cloro-bing-ai-mode-live'],
     'google search' => ['google', [], 'cloro-google-search'],
     'google news' => ['google', ['vertical' => 'news'], 'cloro-google-news'],
+    'meta ai live' => ['meta-ai', ['priority' => 'live'], 'cloro-meta-ai-live'],
+    'bing search' => ['bing', [], 'cloro-bing-search'],
 ]);

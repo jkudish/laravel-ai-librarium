@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- Add Cloro's Meta AI and Bing Search (librarium-spec 1.5): the Cloro-only
+  `meta-ai` engine, with `priority: standard` or `live`, and the `bing`
+  research source, Bing's organic results through one synchronous call
+  pinned to US results.
+- Results carry `search_queries` (spec 1.5) when the engine reports the web
+  searches it ran: Meta AI usually, ChatGPT only for the share of answers that
+  still include them. ChatGPT now also reports its read pages as
+  `search_results` and cites only the sources it links, matching Librarium JS.
+- Cloro engines accept a US `state` (ChatGPT, Gemini App, Bing AI Mode, Meta
+  AI), matching Librarium JS.
+- Queued Cloro tasks send `deliverWithinMinutes` from the research deadline, so
+  Cloro drops, without charging, a task the Run would no longer use
+  (`cloro.task_dropped`).
+- A prompt Bing AI Mode or Meta AI declines (422 `PROMPT_REFUSED`) fails with
+  the non-retryable `cloro.prompt_refused` instead of a generic provider error.
+- Bing AI Mode `sources` count as citations: since 11 December 2026 Cloro lists
+  only the pages the answer cites there.
+
 - Add the Cloro collector (librarium-spec 1.2): `chatgpt`, `gemini-app`,
   `google-ai-mode`, `google-ai-overview` and the new `bing-ai-mode` engine,
   each with `priority: standard` (a recoverable async task, default) or `live`

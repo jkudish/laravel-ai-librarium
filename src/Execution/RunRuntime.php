@@ -339,6 +339,9 @@ final readonly class RunRuntime
         if (! $searchOnly && $terminal->searchResults !== null) {
             $result['search_results'] = array_values($terminal->searchResults->uniqueStrict('url')->map(static fn (SearchResult $item): array => $item->toArray())->all());
         }
+        if (! $searchOnly && $terminal->searchQueries !== null && $terminal->searchQueries !== []) {
+            $result['search_queries'] = $terminal->searchQueries;
+        }
         $result['cost']['reported'] = $terminal->usage?->currency === 'USD' ? $terminal->usage->actualCost : null;
         $result['duration_ms'] = $result['started_at'] === null ? null : max(0, (int) CarbonImmutable::parse($result['started_at'])->diffInMilliseconds($terminal->completedAt));
 

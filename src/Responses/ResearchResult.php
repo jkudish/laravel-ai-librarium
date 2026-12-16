@@ -38,6 +38,7 @@ final class ResearchResult implements JsonSerializable
     /**
      * @param  Collection<int, Citation>  $citations
      * @param  Collection<int, SearchResult>|null  $searchResults
+     * @param  list<string>|null  $searchQueries
      * @param  array<array-key, mixed>|stdClass  $content
      */
     public function __construct(
@@ -55,11 +56,14 @@ final class ResearchResult implements JsonSerializable
         public readonly ?Usage $usage = null,
         public readonly ?stdClass $providerMeta = null,
         public readonly ?Collection $searchResults = null,
+        /** Web search queries the provider reported running, in its order (spec 1.5). */
+        public readonly ?array $searchQueries = null,
     ) {}
 
     /**
      * @param  Collection<int, Citation>  $citations
      * @param  Collection<int, SearchResult>|null  $searchResults
+     * @param  list<string>|null  $searchQueries
      * @param  array<array-key, mixed>|stdClass  $content
      */
     public static function make(
@@ -76,8 +80,20 @@ final class ResearchResult implements JsonSerializable
         ?Usage $usage = null,
         ?stdClass $providerMeta = null,
         ?Collection $searchResults = null,
+        ?array $searchQueries = null,
     ): self {
-        return new self(Str::ulid()->toString(), $contentFormat, $content, $requestedProfile, $provider, $profile, $provenance, $citations, $completedAt, $model, $fallbackReason, $usage, $providerMeta, $searchResults?->uniqueStrict('url')->values());
+        return new self(Str::ulid()->toString(), $contentFormat, $content, $requestedProfile, $provider, $profile, $provenance, $citations, $completedAt, $model, $fallbackReason, $usage, $providerMeta, $searchResults?->uniqueStrict('url')->values(), $searchQueries === null ? null : array_values(array_unique($searchQueries)));
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $value
+     * @return list<string>|null
+     */
+    private static function searchQueries(array $value): ?array
+    {
+        $queries = $value['search_queries'] ?? null;
+
+        return is_array($queries) ? array_values(array_unique(array_filter($queries, 'is_string'))) : null;
     }
 
     /** @param array<array-key, mixed> $value */
@@ -105,6 +121,7 @@ final class ResearchResult implements JsonSerializable
             providerMeta: $providerMeta,
             searchResults: ($value['search_results'] ?? null) === null ? null : collect(self::listOfArrays($value, 'search_results'))
                 ->map(static fn (array $item): SearchResult => SearchResult::fromArray($item))->uniqueStrict('url')->values(),
+            searchQueries: self::searchQueries($value),
         );
         $result->completedAtWire = $completedAt;
 
@@ -129,6 +146,7 @@ final class ResearchResult implements JsonSerializable
             'usage' => $this->usage?->jsonSerialize(),
             'provider_meta' => $this->providerMeta,
             'search_results' => $this->searchResults?->uniqueStrict('url')->map(static fn (SearchResult $item): array => $item->toArray())->values()->all(),
+            'search_queries' => $this->searchQueries,
         ], static fn (mixed $item): bool => $item !== null);
 
         self::validate($value);
@@ -168,6 +186,8 @@ final class ResearchResult implements JsonSerializable
             'citations.*' => ['array'],
             'search_results' => ['nullable', 'array', 'list'],
             'search_results.*' => ['array'],
+            'search_queries' => ['nullable', 'array', 'list'],
+            'search_queries.*' => ['string', 'min:1'],
             'completed_at' => ['required', 'string', 'regex:'.self::TIMESTAMP_PATTERN],
             'model' => ['string', 'min:1'],
             'fallback_reason' => ['string', 'min:1'],
@@ -175,7 +195,7 @@ final class ResearchResult implements JsonSerializable
         ]);
 
         $validator->after(static function (\Illuminate\Validation\Validator $validator) use ($value): void {
-            $allowed = ['id', 'content_format', 'content', 'requested_profile', 'provider', 'profile', 'provenance', 'citations', 'completed_at', 'model', 'fallback_reason', 'usage', 'provider_meta', 'search_results'];
+            $allowed = ['id', 'content_format', 'content', 'requested_profile', 'provider', 'profile', 'provenance', 'citations', 'completed_at', 'model', 'fallback_reason', 'usage', 'provider_meta', 'search_results', 'search_queries'];
             if (array_diff(array_keys($value), $allowed) !== []) {
                 $validator->errors()->add('result', 'contains an unknown field.');
             }
@@ -218,6 +238,16 @@ final class ResearchResult implements JsonSerializable
      */
     private static function passesNatively(array $value): bool
     {
+        if (array_key_exists('search_queries', $value) && $value['search_queries'] !== null) {
+            if (! is_array($value['search_queries']) || ! array_is_list($value['search_queries'])) {
+                return false;
+            }
+            foreach ($value['search_queries'] as $query) {
+                if (! is_string($query) || $query === '') {
+                    return false;
+                }
+            }
+        }
         if (array_key_exists('search_results', $value) && $value['search_results'] !== null) {
             if (! is_array($value['search_results']) || ! array_is_list($value['search_results'])) {
                 return false;
@@ -228,7 +258,7 @@ final class ResearchResult implements JsonSerializable
                 }
             }
         }
-        if (array_diff(array_keys($value), ['id', 'content_format', 'content', 'requested_profile', 'provider', 'profile', 'provenance', 'citations', 'completed_at', 'model', 'fallback_reason', 'usage', 'provider_meta', 'search_results']) !== []
+        if (array_diff(array_keys($value), ['id', 'content_format', 'content', 'requested_profile', 'provider', 'profile', 'provenance', 'citations', 'completed_at', 'model', 'fallback_reason', 'usage', 'provider_meta', 'search_results', 'search_queries']) !== []
             || ! is_string($value['id'] ?? null) || mb_strlen($value['id']) > 255
             || preg_match(OpaqueIdentifier::PATTERN, $value['id']) !== 1
             || ! is_string($value['content_format'] ?? null) || ($format = ContentFormat::tryFrom($value['content_format'])) === null
