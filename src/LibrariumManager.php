@@ -173,7 +173,7 @@ final class LibrariumManager implements Librarium
         foreach ($selection['selected'] as $id) {
             $profile = $profiles[$id];
             $settings = $this->catalog->settings($id);
-            $collector = $settings['collector'] ?? null;
+            $collector = $request['options'][$id]['collector'] ?? $settings['collector'] ?? null;
             $collectorVariant = $this->catalog->entries()[$id]['options']['collector']['variants']['dataforseo']['php'] ?? null;
             if (is_string($collectorVariant)) {
                 $collector = $profile->id === $collectorVariant ? 'dataforseo' : null;

@@ -218,6 +218,10 @@ it('maps google vertical news to Cloro News through by_collector and keeps SerpB
         ->and($result['provenance']['collector'])->toBe('cloro')
         ->and($result['citations'])->toBe([['url' => 'https://news.example/a', 'title' => 'Rates rise']]);
     Http::assertSent(fn (Request $request): bool => $request->data() === ['query' => 'interest rates', 'country' => 'GB']);
+
+    config(['services.serpbase.key' => 'testing-serpbase-key']);
+    $planned = Librarium::research('q')->only(['google'])->options(['google' => ['vertical' => 'news', 'collector' => 'serpbase']])->dryRun()->result('google');
+    expect($planned['provenance'])->toMatchArray(['variant' => 'serpbase-news', 'collector' => 'serpbase']);
 });
 
 it('rejects a Cloro collector without a country and an unknown priority before any request', function (): void {
