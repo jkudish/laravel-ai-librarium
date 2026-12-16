@@ -285,9 +285,10 @@ is the exact `cost.reported`. Pricing identities are `specstream:search` and
 `find()->refresh()`. The report content is the answer, its citations are
 de-duplicated by URL (falling back to sources marked `cited`), every read page
 is in `search_results`, and `usage.charged_usd` is `cost.reported`. A `failed`
-report ends with the non-retryable `specstream_research.failed`, whose message
-names SpecStream's error code and message; `cancelled` and `payment_required`
-are also terminal. Pricing identities are `specstream:research-<report_depth>`.
+report ends with the non-retryable `specstream_research.failed`, its
+diagnostic carries SpecStream's error code as `provider_code`, and its
+`cost.reported` is what SpecStream charged (`0`); `cancelled` and
+`payment_required` are also terminal. Pricing identities are `specstream:research-<report_depth>`.
 Default polling deadlines are 600, 2400 and 3000 seconds for quick, standard
 and deep.
 

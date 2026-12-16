@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Jkudish\LaravelAiLibrarium\Exceptions;
 
 use Illuminate\Support\Facades\Validator;
+use Jkudish\LaravelAiLibrarium\Responses\Usage;
 use RuntimeException;
 
 final class DriverException extends RuntimeException
@@ -20,6 +21,8 @@ final class DriverException extends RuntimeException
         string $message,
         public readonly bool $fallbackAllowed = true,
         ?string $observedModel = null,
+        /** What the provider reports it charged for the failed operation, when it says. */
+        public readonly ?Usage $usage = null,
     ) {
         // Diagnostic metadata must never replace the original failure with a
         // validation error. Keep only bounded model identifiers, not URLs/text.

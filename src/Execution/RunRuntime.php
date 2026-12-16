@@ -212,6 +212,9 @@ final readonly class RunRuntime
             $retryable = $handle !== null && in_array($session->lastDiagnostic()?->category, [FailureCategory::Temporary, FailureCategory::RateLimit], true);
             $result['status'] = $retryable ? 'running' : 'failed';
             $result['error'] = $retryable ? null : ['code' => $exception->errorCode, 'message' => 'The source operation failed. See diagnostics for its error code.', 'retryable' => false];
+            if (! $retryable && $exception->usage?->currency === 'USD') {
+                $result['cost']['reported'] = $exception->usage->actualCost;
+            }
             data_forget($state, 'leases.'.$source);
         } catch (Throwable) {
             $result['status'] = $handle === null ? 'failed' : 'running';

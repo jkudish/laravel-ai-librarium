@@ -10,7 +10,10 @@
   with an answer keeps its cited pages as `citations` and every page as
   `search_results`; a search without one is search-only. Both report the price
   SpecStream charged as `cost.reported`. A failed report ends with
-  `specstream_research.failed` naming SpecStream's error code and message.
+  `specstream_research.failed`, with SpecStream's error code as the diagnostic
+  `provider_code` and the reported charge (`0`) as `cost.reported`.
+- A driver failure may carry the provider's reported charge, which the Run keeps
+  as that source's `cost.reported` instead of leaving it unknown.
 - A grounded-answer search endpoint may now return a search-only result (no
   answer, its results as citations) without being rejected as outside its
   binding. Diagnostics read a provider code nested at `data.error.code`.

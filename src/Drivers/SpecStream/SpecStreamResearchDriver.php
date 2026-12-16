@@ -150,7 +150,7 @@ final readonly class SpecStreamResearchDriver implements DeclaresDeadline, Durab
             'queued', 'running' => null,
             'completed' => $this->map($request, $report),
             'failed' => throw $this->reportFailure($report),
-            'cancelled' => throw new DriverException('specstream_research.cancelled', 'The SpecStream research report was cancelled.', false),
+            'cancelled' => throw new DriverException('specstream_research.cancelled', 'The SpecStream research report was cancelled.', false, usage: ValyuSupport::usage(data_get($report, 'usage.charged_usd'))),
             'payment_required' => throw new DriverException('specstream_research.insufficient_credit', 'The SpecStream account balance could not pay for the research report.', false),
             default => throw $this->invalidResponse(),
         };
@@ -225,8 +225,12 @@ final readonly class SpecStreamResearchDriver implements DeclaresDeadline, Durab
 
         $data = $response->json('data');
         $id = is_array($data) ? ($data['id'] ?? null) : null;
-        if (! is_string($id) || preg_match('/^rr_[A-Za-z0-9]{1,64}$/D', $id) !== 1
-            || ($data['depth'] ?? null) !== $this->depth($request)) {
+        $known = is_string($id) && preg_match('/^rr_[A-Za-z0-9]{1,64}$/D', $id) === 1;
+        if (! $known || ($data['depth'] ?? null) !== $this->depth($request)) {
+            if ($known) {
+                // A report is charged when it completes; stop one we cannot keep a handle for.
+                $this->cancelBestEffort($request, $id);
+            }
             throw new DriverException('specstream_research.ambiguous_submission', 'SpecStream did not safely acknowledge the paid research submission.', false);
         }
 
@@ -361,6 +365,7 @@ final readonly class SpecStreamResearchDriver implements DeclaresDeadline, Durab
             'specstream_research.failed',
             'SpecStream could not complete the research report ('.$code.($message === '' ? '' : ': '.$message).').',
             false,
+            usage: ValyuSupport::usage(data_get($data, 'usage.charged_usd')),
         );
     }
 

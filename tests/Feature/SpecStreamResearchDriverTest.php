@@ -86,6 +86,8 @@ it('maps a failed report to a terminal error naming SpecStream code and message'
         ->and($run->result('specstream')['error']['code'])->toBe('specstream_research.failed')
         ->and($run->result('specstream')['error']['retryable'])->toBeFalse()
         ->and($run->result('specstream')['answer'])->toBeNull()
+        // SpecStream reports charged_usd 0.0 for a failed report, so the cost is known, not missing.
+        ->and($run->result('specstream')['cost']['reported'])->toBe('0')
         ->and($run->diagnostics()[0])->toMatchArray(['code' => 'specstream_research.failed', 'category' => 'permanent', 'operation' => 'retrieve', 'provider_code' => 'internal_error']);
     expect(Librarium::find($queued->id())->refresh()->status())->toBe('failed');
     Http::assertSentCount(2);
@@ -139,7 +141,7 @@ it('sends report_depth as depth and quotes its configured price before dispatch'
     Http::assertSent(fn (Request $request): bool => $request->data() === ['input' => 'q', 'depth' => 'deep']);
 });
 
-it('rejects speed on the deep variant and unknown report depths before any request', function (array $options): void {
+it('rejects unknown report depths and options on the deep variant before any request', function (array $options): void {
     Http::fake();
 
     expect(fn () => Librarium::research('q')->deep()->only(['specstream'])->options(['specstream' => $options])->dryRun())->toThrow(ValidationException::class);
@@ -220,3 +222,20 @@ function specStreamResearchFailure(array $data): DriverException
 
     throw new LogicException('Expected the report to fail.');
 }
+
+it('cancels a report whose acknowledgement does not match the requested depth', function (): void {
+    Bus::fake();
+    Http::fake([
+        'https://api.specstream.ai/v1/research' => Http::response(specStreamResearchFixture('research-start'), 202),
+        'https://api.specstream.ai/v1/research/*/cancel' => Http::response(['data' => ['status' => 'cancelled']]),
+    ]);
+
+    // The fixture acknowledges a quick report; this request asked for deep.
+    $queued = Librarium::research('q')->deep()->only(['specstream'])
+        ->options(['specstream' => ['report_depth' => 'deep']])->queue();
+    app(RunRuntime::class)->start($queued->id());
+
+    expect(Librarium::find($queued->id())->result('specstream')['error']['code'])->toBe('specstream_research.ambiguous_submission');
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
+        && str_ends_with($request->url(), '/cancel'));
+});
