@@ -20,7 +20,7 @@ name or a group/source collision is an error.
 | exa | Search | Research | None |
 | firecrawl | Search | None | sources: web/news, limit |
 | gemini | Grounded | Deep Research | quick: grounded/chat, collector: direct/dataforseo |
-| google | SERP search | None | collector: searchapi/serpapi/serpbase/cloro, vertical: web/news (news requires serpbase or cloro) |
+| google | SERP search | None | collector: searchapi/serpapi/serpbase/cloro/serply, vertical: web/news (news requires serpbase or cloro) |
 | grok | Web search | None | search: web/x/both |
 | jina | Search | None | None |
 | kagi | FastGPT | None | None |
@@ -266,13 +266,16 @@ from the `cloro:<surface>` identities, which are unavailable until you
 configure your plan's per-credit rate in `ai-pricing.prices` (async base
 credits; live and SERP calls add 2). A free plan allows one concurrent request:
 a second one fails with `cloro.rate_limited` and is not retried.
-## Serply (live-unverified)
+## Serply
 
-Serply (`serply-search`, `services.serply.key`) is live-unverified and not a
-`google` collector yet: it joins the shared catalog only after a live canary.
-It always sends `gl` (default `us`), because Serply's results drift between
-calls when the location is unpinned, deduplicates results by link and trims
-them to `num` (1 to 10), and retries one 502. Its `serply:search` price is
+Serply (`serply-search`, `services.serply.key`) is the `google` source's
+`collector: serply` from librarium-spec 1.4, and can also be selected as a
+Profile. It retrieves Google web results only: `vertical: news` still needs
+SerpBase or Cloro. It always sends `gl` (default `us`), because Serply's results
+drift between calls when the location is unpinned, and accepts `hl`, `num`
+(1 to 10) and `device` (`desktop` or `mobile`, sent as `X-User-Agent`) as
+Profile options. It deduplicates results by link, trims them to `num`, and
+retries one 502, which Serply does not bill. Its `serply:search` price is
 unavailable until configured.
 
 ## Deep options and waiting

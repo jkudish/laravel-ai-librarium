@@ -1012,8 +1012,8 @@ return [
                 'conservative' => true,
             ],
         ],
-        // Not in the shared catalog until a live Serply canary passes; select it
-        // as a Profile only. Pricing stays unavailable until configured.
+        // The google source's serply collector (librarium-spec 1.4), also
+        // selectable as a Profile. Pricing stays unavailable until configured.
         'serply-search' => [
             'driver' => SerplyDriver::class,
             'provider' => 'serply',

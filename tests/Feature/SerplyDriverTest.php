@@ -6,7 +6,9 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Jkudish\LaravelAiLibrarium\Drivers\Serply\SerplyDriver;
 use Jkudish\LaravelAiLibrarium\Exceptions\DriverException;
+use Jkudish\LaravelAiLibrarium\Facades\Librarium;
 use Jkudish\LaravelAiLibrarium\ProfileOptionValidator;
+use Jkudish\LaravelAiLibrarium\Spec;
 
 beforeEach(fn () => Http::preventStrayRequests());
 
@@ -78,4 +80,21 @@ it('quotes one request against the unconfigured serply:search identity', functio
     expect($bound->pricingIdentity?->key())->toBe('serply:search')
         ->and($bound->quantities?->toArray())->toBe(['requests' => '1'])
         ->and(variantQuote('serply-search')->cost)->toBeNull();
+});
+
+it('runs as the google source serply collector from librarium-spec 1.4', function (): void {
+    $variant = Spec::read('sources.json')['sources'][array_search('google', array_column(Spec::read('sources.json')['sources'], 'id'), true)]['options']['collector']['variants']['serply'] ?? null;
+    if ($variant === null) {
+        $this->markTestSkipped('The pinned librarium-spec predates the serply collector (1.4.0).');
+    }
+    Http::fake(['https://api.serply.io/v1/search/*' => Http::response(['results' => [['title' => 'T', 'link' => 'https://t.example/']]])]);
+    config(['librarium.runs.store' => 'memory']);
+
+    $result = Librarium::research('q')->only(['google'])->options(['google' => ['collector' => 'serply']])->run()->result('google');
+
+    expect($variant['php'])->toBe('serply-search')
+        ->and($result['status'])->toBe('done')
+        ->and($result['provenance'])->toMatchArray(['provider' => 'serply', 'variant' => 'serply-search'])
+        ->and($result['citations'])->toBe([['url' => 'https://t.example/', 'title' => 'T']]);
+    Http::assertSent(fn (Request $request): bool => $request->hasHeader('X-Api-Key', 'testing-serply-key'));
 });
