@@ -21,7 +21,7 @@ function syncPortkeyOpenAiCatalogWithGenericLuna(): void
     $rate = ['request_token' => ['price' => '0.00001'], 'response_token' => ['price' => '0.00005']];
     Http::fake(['configs.portkey.ai/*' => Http::response([
         'gpt-6-luna' => ['pricing_config' => ['pay_as_you_go' => $rate]],
-        'o3' => ['pricing_config' => ['pay_as_you_go' => $rate]],
+        'librarium-test-unblocked-control' => ['pricing_config' => ['pay_as_you_go' => $rate]],
     ])]);
 
     $synced = (new PortkeyPricingSource(
@@ -43,10 +43,9 @@ it('quotes OpenAI chat against the tiered Luna billing basis because the generic
 
     // The control proves the synced fallback catalog is consulted for an
     // unblocked identity, so the Luna refusal below is the block itself.
-    // pricing snapshot v12 fallback-blocks openai:gpt-5.6-sol, so the control
-    // uses an identity the snapshot leaves to the fallback catalog.
+    // A synthetic identity stays independent of real-model snapshot policy.
     $usage = new Usage(['input_tokens' => 100, 'output_tokens' => 200, 'web_searches' => 1]);
-    $control = AiPricing::quote('openai', 'o3', $usage);
+    $control = AiPricing::quote('openai', 'librarium-test-unblocked-control', $usage);
     expect($control->source)->toBe(PricingSource::Portkey);
 
     $generic = AiPricing::quote('openai', 'gpt-6-luna', $usage);

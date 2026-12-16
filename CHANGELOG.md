@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- SearchAPI surfaces render a `table` text block that has no `answer` (Google
+  AI Mode product comparisons since SearchAPI's December 2026 changelog) as a
+  Markdown table from its `headers` and `rows`. Before, the text-block
+  fallback dropped it, and the brands in the comparison with it.
 - Add the Cloro collector (librarium-spec 1.2): `chatgpt`, `gemini-app`,
   `google-ai-mode`, `google-ai-overview` and the new `bing-ai-mode` engine,
   each with `priority: standard` (a recoverable async task, default) or `live`
