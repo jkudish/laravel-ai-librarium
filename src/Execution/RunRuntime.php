@@ -201,7 +201,7 @@ final readonly class RunRuntime
                 if ((! $profile->allowProviderRouting && $terminal->provider !== $profile->provider) || ! $this->compatibility->acceptsResult($profile, $terminal)) {
                     throw new DriverException('librarium.invalid_result', 'The driver returned a result outside its source binding.', false);
                 }
-                $result = $this->terminal($result, $terminal, $profile->resultKind === ResultKind::SearchResults);
+                $result = $this->terminal($result, $terminal, $terminal->provenance->resultKind === ResultKind::SearchResults);
                 data_forget($state, ['handles.'.$source, 'leases.'.$source]);
                 if ($result['answer'] !== null) {
                     $files['answers/'.$source.'.md'] = $result['answer'];

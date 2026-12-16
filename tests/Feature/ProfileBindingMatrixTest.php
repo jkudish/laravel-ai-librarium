@@ -87,5 +87,5 @@ it('resolves every shared PHP variant and collector mapping through the source c
             }
         }
     }
-    expect(array_unique($resolved))->toHaveCount(63); // Retained bindings, core Firecrawl, four LLM Responses collectors and twelve Cloro variants.
+    expect(array_unique($resolved))->toHaveCount(65); // Retained bindings, core Firecrawl, four LLM Responses collectors, twelve Cloro variants and two SpecStream variants.
 });

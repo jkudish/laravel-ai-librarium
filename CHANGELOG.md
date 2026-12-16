@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Add the `specstream` research source (librarium-spec 1.5): quick is
+  SpecStream's Search API (`speed: default | fast`, priced as
+  `specstream:search` / `specstream:search-fast`), deep is a durable SpecStream
+  research report (`report_depth: quick | standard | deep`, priced as
+  `specstream:research-<depth>`) recoverable with `find()->refresh()`. A search
+  with an answer keeps its cited pages as `citations` and every page as
+  `search_results`; a search without one is search-only. Both report the price
+  SpecStream charged as `cost.reported`. A failed report ends with
+  `specstream_research.failed` naming SpecStream's error code and message.
+- A grounded-answer search endpoint may now return a search-only result (no
+  answer, its results as citations) without being rejected as outside its
+  binding. Diagnostics read a provider code nested at `data.error.code`.
+- Require `jkudish/librarium-spec` `^1.5` (release 1.5.0 must be published
+  first). The SpecStream pricing identities need laravel-ai-pricing snapshot
+  v22; until it is released they quote as unavailable unless configured in
+  `ai-pricing.prices`.
 - SearchAPI surfaces render a `table` text block that has no `answer` (Google
   AI Mode product comparisons since SearchAPI's December 2026 changelog) as a
   Markdown table from its `headers` and `rows`. Before, the text-block

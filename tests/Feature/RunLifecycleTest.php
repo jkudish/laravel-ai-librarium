@@ -49,7 +49,7 @@ it('runs offline quick and durable queued research through every built-in store'
     $plan = Librarium::research('Offline research')->only(['firecrawl'])->dryRun();
     expect($plan->status())->toBe('planned')->and(Librarium::find($plan->id()))->toBeNull();
     Http::assertNothingSent();
-    expect(Librarium::sources()['sources'])->toHaveCount(16);
+    expect(Librarium::sources()['sources'])->toHaveCount(17);
     Http::assertNothingSent();
     $quick = Librarium::research('Offline research')->only(['firecrawl'])->run();
     expect($quick->status())->toBe('done')

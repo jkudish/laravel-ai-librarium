@@ -38,8 +38,8 @@ replays paid work or cancels tasks. Temporary retrieval failures leave the task
 recoverable; permanent failures end its result. `run()` and the encrypted queue
 job submit then observe until completion or the shared wait timeout.
 
-Durable variants include deep Exa, Gemini, OpenAI, Parallel, Perplexity, Valyu
-and You.com, plus quick DataForSEO standard engine tasks. Collector Agent
+Durable variants include deep Exa, Gemini, OpenAI, Parallel, Perplexity,
+SpecStream, Valyu and You.com, plus quick DataForSEO standard engine tasks. Collector Agent
 modes can also be durable. Inline drivers remain inline at any quick variant.
 
 The private state holds HMAC-signed handles, request options, submission leases

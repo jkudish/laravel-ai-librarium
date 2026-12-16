@@ -24,6 +24,8 @@ use Jkudish\LaravelAiLibrarium\Drivers\Perplexity\PerplexitySearchDriver;
 use Jkudish\LaravelAiLibrarium\Drivers\SearchApi\SearchApiDriver;
 use Jkudish\LaravelAiLibrarium\Drivers\SerpApi\SerpApiDriver;
 use Jkudish\LaravelAiLibrarium\Drivers\SerpBase\SerpBaseDriver;
+use Jkudish\LaravelAiLibrarium\Drivers\SpecStream\SpecStreamResearchDriver;
+use Jkudish\LaravelAiLibrarium\Drivers\SpecStream\SpecStreamSearchDriver;
 use Jkudish\LaravelAiLibrarium\Drivers\Tavily\TavilySearchDriver;
 use Jkudish\LaravelAiLibrarium\Drivers\Valyu\ValyuResearchDriver;
 use Jkudish\LaravelAiLibrarium\Drivers\Valyu\ValyuSearchDriver;
@@ -1242,6 +1244,57 @@ return [
                 'provider' => 'valyu',
                 'model' => 'research-standard',
                 'usage' => ['research_requests' => 1, 'screenshot_urls' => 0, 'code_executions' => 0, 'additional_deliverables' => 0],
+                'conservative' => true,
+            ],
+        ],
+        /*
+         * options.speed is default or fast; set pricing.model to search or
+         * search-fast with it. A fast search never has an answer, so its
+         * results are search-only. The driver sends no num, so no additional
+         * result block is billed.
+         */
+        'specstream-search' => [
+            'driver' => SpecStreamSearchDriver::class,
+            'provider' => 'specstream',
+            'model' => null,
+            'result_kind' => 'grounded_answer',
+            'grounding' => 'required',
+            'observation' => 'api_output',
+            'corpora' => ['web'],
+            'retrieval_methods' => ['search_endpoint'],
+            'prompt' => '{{ query }}',
+            'enabled' => true,
+            'options' => ['speed' => 'default'],
+            'credential' => config('services.specstream.key'),
+            'pricing' => [
+                'provider' => 'specstream',
+                'model' => 'search',
+                'usage' => ['requests' => 1, 'additional_result_blocks' => 0],
+                'conservative' => true,
+            ],
+        ],
+        /*
+         * options.report_depth is quick, standard, or deep. Set pricing.model
+         * to research-<report_depth> with it. Each depth has its own default
+         * polling deadline; librarium.timeout always caps it.
+         */
+        'specstream-research' => [
+            'driver' => SpecStreamResearchDriver::class,
+            'provider' => 'specstream',
+            'model' => null,
+            'result_kind' => 'research_report',
+            'grounding' => 'required',
+            'observation' => 'api_output',
+            'corpora' => ['web'],
+            'retrieval_methods' => ['research_agent'],
+            'prompt' => '{{ query }}',
+            'enabled' => true,
+            'options' => ['report_depth' => 'standard'],
+            'credential' => config('services.specstream.key'),
+            'pricing' => [
+                'provider' => 'specstream',
+                'model' => 'research-standard',
+                'usage' => ['research_requests' => 1],
                 'conservative' => true,
             ],
         ],
