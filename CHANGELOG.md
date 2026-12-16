@@ -12,8 +12,9 @@
   `search_results` and cites only the sources it links, matching Librarium JS.
 - Cloro engines accept a US `state` (ChatGPT, Gemini App, Bing AI Mode, Meta
   AI), matching Librarium JS.
-- Queued Cloro tasks send `deliverWithinMinutes` from the research deadline, so
-  Cloro drops, without charging, a task the Run would no longer use
+- Queued Cloro tasks send `deliverWithinMinutes: 1440`, Cloro's 24-hour task
+  lifetime, because a later refresh can still collect them until then. Cloro
+  drops, without charging, a task it cannot finish by then
   (`cloro.task_dropped`).
 - A prompt Bing AI Mode or Meta AI declines (422 `PROMPT_REFUSED`) fails with
   the non-retryable `cloro.prompt_refused` instead of a generic provider error.

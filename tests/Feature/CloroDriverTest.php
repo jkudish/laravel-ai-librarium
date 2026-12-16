@@ -92,7 +92,7 @@ it('submits a standard task under a Run idempotency key and finishes it on refre
             'payload' => ['prompt' => 'hello', 'country' => 'US', 'include' => ['markdown' => true]],
             'idempotencyKey' => 'librarium-'.$id.'-cloro-gemini',
             // The research deadline, so Cloro drops a task Librarium would no longer use.
-            'deliverWithinMinutes' => 115,
+            'deliverWithinMinutes' => 1440,
         ]);
 });
 

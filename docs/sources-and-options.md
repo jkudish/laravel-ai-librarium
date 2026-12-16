@@ -253,9 +253,10 @@ derived from the Run and saves its signed handle; a lost acknowledgement is
 recovered from Cloro's 409 instead of creating a second task. Cloro deletes
 finished tasks 24 hours after they were created, so a handle refreshed later
 fails with the non-retryable `cloro.task_expired`, although Cloro billed the
-task. Each task asks Cloro to deliver within the Run's remaining time
-(`deliverWithinMinutes`); Cloro drops a task it cannot finish by then without
-charging it, and the result fails with `cloro.task_dropped`. `priority: live` makes one synchronous call and never retries it.
+task. A later refresh can collect a queued task until then, so each task asks
+Cloro to deliver within 1,440 minutes (`deliverWithinMinutes`); Cloro drops a
+task it cannot finish by then without charging it, and the result fails with
+`cloro.task_dropped`. `priority: live` makes one synchronous call and never retries it.
 
 The answer's `citationPills` and cited `sources` become citations. ChatGPT
 lists every page it read in `sources`, so only the pages it links in its text

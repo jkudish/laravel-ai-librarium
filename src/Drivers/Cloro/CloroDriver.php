@@ -183,10 +183,9 @@ readonly class CloroDriver implements DefinesSpendingBound, Driver
     private function submit(DriverRequest $request, array $endpoint, array $payload): string
     {
         $key = 'librarium-'.$request->requestId.'-'.$request->profile->id;
-        // Librarium never uses a result after the research deadline, so Cloro
-        // may drop the task by then; a dropped task costs no credits.
-        $deliverWithin = min(1440, max(1, (int) ceil($this->remainingSeconds($request) / 60)));
-        $body = ['taskType' => $endpoint['task'], 'payload' => $payload, 'idempotencyKey' => $key, 'deliverWithinMinutes' => $deliverWithin];
+        // A later refresh can still collect a queued task until Cloro deletes it
+        // 24 hours after submission, so Cloro may drop it, free, only by then.
+        $body = ['taskType' => $endpoint['task'], 'payload' => $payload, 'idempotencyKey' => $key, 'deliverWithinMinutes' => 1440];
 
         // The idempotency key makes a second attempt safe: Cloro answers a
         // reused key with 409 and the existing task instead of a new task.
@@ -274,7 +273,7 @@ readonly class CloroDriver implements DefinesSpendingBound, Driver
                 'INSUFFICIENT_CREDITS' => new DriverException('cloro.insufficient_credits', 'The Cloro account ran out of credits before the task ran.', false),
                 'BILLING_SUSPENDED' => new DriverException('cloro.billing_suspended', 'Cloro suspended the account for an overdue invoice.', false),
                 'PROMPT_REFUSED' => self::promptRefused(),
-                'DELIVERY_DEADLINE_EXCEEDED' => new DriverException('cloro.task_dropped', 'Cloro dropped the task at the research deadline without charging it.', false),
+                'DELIVERY_DEADLINE_EXCEEDED' => new DriverException('cloro.task_dropped', 'Cloro dropped the task at its delivery deadline without charging it.', false),
                 default => new DriverException('cloro.task_failed', 'Cloro could not complete the task.', false),
             };
         }
