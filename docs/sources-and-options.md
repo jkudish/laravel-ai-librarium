@@ -272,9 +272,11 @@ Serply (`serply-search`, `services.serply.key`) is the `google` source's
 `collector: serply` from librarium-spec 1.4, and can also be selected as a
 Profile. It retrieves Google web results only: `vertical: news` still needs
 SerpBase or Cloro. It always sends `gl` (default `us`), because Serply's results
-drift between calls when the location is unpinned, and accepts `hl`, `num`
-(1 to 10) and `device` (`desktop` or `mobile`, sent as `X-User-Agent`) as
-Profile options. It deduplicates results by link, trims them to `num`, and
+drift between calls when the location is unpinned. Through the `google`
+source it uses the defaults (`gl: us`, `num: 10`), because the shared catalog
+has no Serply options. Select the `serply-search` Profile directly to set `gl`,
+`hl`, `num` (1 to 10) or `device` (`desktop` or `mobile`, sent as
+`X-User-Agent`) in `librarium.profiles.serply-search.options`. It deduplicates results by link, trims them to `num`, and
 retries one 502, which Serply does not bill. Its `serply:search` price is
 unavailable until configured.
 
