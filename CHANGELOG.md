@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A source's `provenance.collector` now records the collector a request
+  chose in `options()`. Before, it recorded the configured collector (by
+  default `searchapi` for `google`) while the request's collector ran.
 - SearchAPI surfaces render a `table` text block that has no `answer` (Google
   AI Mode product comparisons since SearchAPI's December 2026 changelog) as a
   Markdown table from its `headers` and `rows`. Before, the text-block
