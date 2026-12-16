@@ -252,7 +252,7 @@ final class CaptureSession
             return null;
         }
 
-        foreach (['error.code', 'error.type', 'code', 'status.code'] as $path) {
+        foreach (['error.code', 'error.type', 'code', 'status.code', 'data.error.code'] as $path) {
             $candidate = data_get($value, $path);
             if (is_string($candidate)
                 && preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,254}$/D', $candidate) === 1

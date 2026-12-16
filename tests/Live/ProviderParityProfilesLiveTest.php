@@ -102,6 +102,8 @@ it('runs one explicitly approved provider-parity canary', function (
     'Parallel Search' => ['parallel-search', 'PARALLEL_API_KEY', 'services.parallel.key', 'parallel', ResultKind::SearchResults, 120, 'POST', 'https://api.parallel.ai/v1/search', 'parallel', 'quick', ['quick' => 'search']],
     'Parallel Turbo' => ['parallel-turbo', 'PARALLEL_API_KEY', 'services.parallel.key', 'parallel', ResultKind::SearchResults, 120, 'POST', 'https://api.parallel.ai/v1/search', 'parallel', 'quick', []],
     'Parallel Research' => ['parallel-research', 'PARALLEL_API_KEY', 'services.parallel.key', 'parallel', ResultKind::ResearchReport, 3600, 'POST', 'https://api.parallel.ai/v1/tasks/runs', 'parallel', 'deep', []],
+    'SpecStream Search' => ['specstream-search', 'SPECSTREAM_API_KEY', 'services.specstream.key', 'specstream', ResultKind::GroundedAnswer, 120, 'POST', 'https://api.specstream.ai/v1/web-search', 'specstream', 'quick', []],
+    'SpecStream Research' => ['specstream-research', 'SPECSTREAM_API_KEY', 'services.specstream.key', 'specstream', ResultKind::ResearchReport, 3600, 'POST', 'https://api.specstream.ai/v1/research', 'specstream', 'deep', ['report_depth' => 'quick']],
     'Valyu Search' => ['valyu-search', 'VALYU_API_KEY', 'services.valyu.key', 'valyu', ResultKind::SearchResults, 120, 'POST', 'https://api.valyu.ai/v1/search', 'valyu', 'quick', []],
     'Valyu Research' => ['valyu-research', 'VALYU_API_KEY', 'services.valyu.key', 'valyu', ResultKind::ResearchReport, 3600, 'POST', 'https://api.valyu.ai/v1/deepresearch/tasks', 'valyu', 'deep', []],
 ]);

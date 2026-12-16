@@ -28,6 +28,7 @@ name or a group/source collision is an error.
 | openrouter | Grounded | None | quick: grounded/chat, model |
 | parallel | Turbo | Research | quick: turbo/search, processor (pro default) |
 | perplexity | Sonar Pro | Research | quick: sonar-pro/search/agent, deep_effort: medium/high, collector: direct/dataforseo |
+| specstream | Search | Research | speed: default/fast, report_depth: quick/standard/deep (standard default) |
 | tavily | Search | None | None |
 | valyu | Search | Research | mode (standard default), output |
 | you | Answer | Research | quick: answer/research |
@@ -266,6 +267,30 @@ from the `cloro:<surface>` identities, which are unavailable until you
 configure your plan's per-credit rate in `ai-pricing.prices` (async base
 credits; live and SERP calls add 2). A free plan allows one concurrent request:
 a second one fails with `cloro.rate_limited` and is not retried.
+
+## SpecStream (spec 1.4)
+
+`specstream` quick makes one `POST https://api.specstream.ai/v1/web-search`
+with `q` and `speed` (no `num`, so no extra result blocks). When SpecStream
+answers, the answer's own source list (else the pages marked `cited`) becomes
+`citations` and every returned page becomes `search_results`. A search without
+an answer, which is always the case for `speed: fast`, is search-only: `answer`
+is null, every page is a citation and `search_results` is omitted. `price_usd`
+is the exact `cost.reported`. Pricing identities are `specstream:search` and
+`specstream:search-fast`.
+
+`specstream` deep starts a report with `POST /v1/research` (`input`, `depth` from
+`report_depth`) under an `Idempotency-Key` derived from the Run, then reads
+`GET /v1/research/{id}`; the `rr_` id is the durable handle for
+`find()->refresh()`. The report content is the answer, its citations are
+de-duplicated by URL (falling back to sources marked `cited`), every read page
+is in `search_results`, and `usage.charged_usd` is `cost.reported`. A `failed`
+report ends with the non-retryable `specstream_research.failed`, its
+diagnostic carries SpecStream's error code as `provider_code`, and its
+`cost.reported` is what SpecStream charged (`0`); `cancelled` and
+`payment_required` are also terminal. Pricing identities are `specstream:research-<report_depth>`.
+Default polling deadlines are 600, 2400 and 3000 seconds for quick, standard
+and deep.
 
 ## Deep options and waiting
 

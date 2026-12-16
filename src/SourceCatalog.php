@@ -268,6 +268,13 @@ final class SourceCatalog
                     $driverOptions['mode'] = $value;
                     $binding['pricing'] = array_replace(is_array($binding['pricing'] ?? null) ? $binding['pricing'] : [], ['model' => 'research-'.(is_string($value) ? $value : '')]);
                 }
+            } elseif ($name === 'speed' || $name === 'report_depth') {
+                // Each SpecStream variant reads only its own option, and each value has its own price.
+                if (($name === 'speed') === ($depth === 'quick')) {
+                    $driverOptions[$name] = $value;
+                    $sku = $name === 'speed' ? ($value === 'fast' ? 'search-fast' : 'search') : 'research-'.(is_string($value) ? $value : '');
+                    $binding['pricing'] = array_replace(is_array($binding['pricing'] ?? null) ? $binding['pricing'] : [], ['model' => $sku]);
+                }
             } elseif ($name !== 'processor' || $depth === 'deep') {
                 $driverOptions[$name] = $value;
             }

@@ -58,7 +58,7 @@ it('keeps the supported compatibility policy and stable minimum stability', func
     ['require', 'jkudish/laravel-ai-pricing', '^0.2.2'], ['require', 'jkudish/laravel-ai-pricing', '^0.3.1'],
     ['require', 'jkudish/laravel-ai-pricing', '^0.3.0 || ^0.4.1'], ['require', 'laravel/ai', '^1.0'],
     ['require', 'laravel/prompts', '^0.3.11'], ['require-dev', 'orchestra/testbench', '^10.0'],
-    ['require', 'jkudish/librarium-spec', 'dev-main'], ['require', 'jkudish/librarium-spec', '^1.1'],
+    ['require', 'jkudish/librarium-spec', 'dev-main'], ['require', 'jkudish/librarium-spec', '^1.1'], ['require', 'jkudish/librarium-spec', '^1.2'],
 ]);
 
 it('rejects release evidence with credentials, query strings, fragments or invalid digests', function (mixed $evidence): void {
