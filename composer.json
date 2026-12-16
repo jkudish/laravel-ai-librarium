@@ -72,6 +72,11 @@
             "@php -r \"if (! is_string(getenv('CLORO_API_KEY')) || trim((string) getenv('CLORO_API_KEY')) === '') { fwrite(STDERR, 'CLORO_API_KEY is required for the live Cloro canary.'.PHP_EOL); exit(1); }\"",
             "vendor/bin/pest tests/Live/CloroProfilesLiveTest.php --fail-on-skipped"
         ],
+        "test:live:keenable": [
+            "@php -r \"if (getenv('LIBRARIUM_LIVE_TESTS') !== '1') { fwrite(STDERR, 'LIBRARIUM_LIVE_TESTS=1 is required to opt in to live provider tests.'.PHP_EOL); exit(1); }\"",
+            "@php -r \"if (! is_string(getenv('KEENABLE_API_KEY')) || trim((string) getenv('KEENABLE_API_KEY')) === '') { fwrite(STDERR, 'KEENABLE_API_KEY is required for the live Keenable canary.'.PHP_EOL); exit(1); }\"",
+            "vendor/bin/pest tests/Live/KeenableProfilesLiveTest.php --fail-on-skipped"
+        ],
         "test:live:gemini": [
             "@php -r \"if (getenv('LIBRARIUM_LIVE_TESTS') !== '1') { fwrite(STDERR, 'LIBRARIUM_LIVE_TESTS=1 is required to opt in to live provider tests.'.PHP_EOL); exit(1); }\"",
             "@php -r \"if (! is_string(getenv('GEMINI_API_KEY')) || trim((string) getenv('GEMINI_API_KEY')) === '') { fwrite(STDERR, 'GEMINI_API_KEY is required for the live Gemini canary.'.PHP_EOL); exit(1); }\"",

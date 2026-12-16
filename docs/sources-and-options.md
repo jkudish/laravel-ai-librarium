@@ -24,6 +24,7 @@ name or a group/source collision is an error.
 | grok | Web search | None | search: web/x/both |
 | jina | Search | None | None |
 | kagi | FastGPT | None | None |
+| keenable | Search | None | None |
 | openai | Web-search chat | Research | model, effort, collector: direct/dataforseo |
 | openrouter | Grounded | None | quick: grounded/chat, model |
 | parallel | Turbo | Research | quick: turbo/search, processor (pro default) |
@@ -266,6 +267,19 @@ from the `cloro:<surface>` identities, which are unavailable until you
 configure your plan's per-credit rate in `ai-pricing.prices` (async base
 credits; live and SERP calls add 2). A free plan allows one concurrent request:
 a second one fails with `cloro.rate_limited` and is not retried.
+
+## Keenable
+
+Keenable (`keenable-search`, `services.keenable.key`) returns up to 10 results
+from Keenable's own web index. It turns off Keenable's Cards, pages Keenable
+writes itself whose URLs expire after a day, so every citation is a real page.
+Excerpts come from `snippet`, because Keenable's `description` is always
+empty. Each response reports its cost in credits at $0.004 a credit, which the
+result reports as `actualCost`; estimates use the `keenable:search` price.
+The `keenable` source is selectable once librarium-spec 1.4.0 lists it; until
+then, select the Profile directly. On Keenable's default data policy, Keenable
+logs the query, results, IP address and user agent with no fixed retention
+period ([data privacy](https://docs.keenable.ai/data-privacy)).
 
 ## Deep options and waiting
 
