@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Jkudish\LaravelAiLibrarium\Exceptions\DriverException;
@@ -82,4 +84,21 @@ it('quotes one request against the keenable:search identity', function (): void 
 
     expect($bound->pricingIdentity?->key())->toBe('keenable:search')
         ->and($bound->quantities?->toArray())->toBe(['requests' => '1']);
+});
+
+it('reports a timeout at the research deadline as deadline_exceeded', function (): void {
+    Http::fake(function (): never {
+        CarbonImmutable::setTestNow(CarbonImmutable::now()->addHours(3));
+
+        throw new ConnectionException('timed out');
+    });
+
+    try {
+        variantRun('keenable-search', 'q', 60);
+        $this->fail('Expected a DriverException.');
+    } catch (DriverException $exception) {
+        expect($exception->errorCode)->toBe('keenable.deadline_exceeded');
+    } finally {
+        CarbonImmutable::setTestNow();
+    }
 });

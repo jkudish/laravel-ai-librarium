@@ -119,6 +119,9 @@ final readonly class KeenableSearchDriver implements DefinesSpendingBound, Drive
                 ]);
         } catch (ConnectionException) {
             $request->captureNoResponse(Operation::Inline);
+            if (CarbonImmutable::now()->greaterThanOrEqualTo($request->deadline)) {
+                throw new DriverException('keenable.deadline_exceeded', 'Keenable did not respond before the research deadline.');
+            }
 
             throw new DriverException('keenable.connection', 'Keenable could not be reached.');
         }
