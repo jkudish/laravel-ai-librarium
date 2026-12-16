@@ -56,7 +56,7 @@ final class ResearchResult implements JsonSerializable
         public readonly ?Usage $usage = null,
         public readonly ?stdClass $providerMeta = null,
         public readonly ?Collection $searchResults = null,
-        /** Web search queries the provider reported running, in its order (spec 1.5). */
+        /** Web search queries the provider reported running, in its order (spec 1.4). */
         public readonly ?array $searchQueries = null,
     ) {}
 

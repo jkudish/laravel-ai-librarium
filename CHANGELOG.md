@@ -2,11 +2,11 @@
 
 ## Unreleased
 
-- Add Cloro's Meta AI and Bing Search (librarium-spec 1.5): the Cloro-only
+- Add Cloro's Meta AI and Bing Search (librarium-spec 1.4): the Cloro-only
   `meta-ai` engine, with `priority: standard` or `live`, and the `bing`
   research source, Bing's organic results through one synchronous call
   pinned to US results.
-- Results carry `search_queries` (spec 1.5) when the engine reports the web
+- Results carry `search_queries` (spec 1.4) when the engine reports the web
   searches it ran: Meta AI usually, ChatGPT only for the share of answers that
   still include them. ChatGPT now also reports its read pages as
   `search_results` and cites only the sources it links, matching Librarium JS.
