@@ -24,6 +24,7 @@ name or a group/source collision is an error.
 | grok | Web search | None | search: web/x/both |
 | jina | Search | None | None |
 | kagi | FastGPT | None | None |
+| keenable | Search | None | None |
 | openai | Web-search chat | Research | model, effort, collector: direct/dataforseo |
 | openrouter | Grounded | None | quick: grounded/chat, model |
 | parallel | Turbo | Research | quick: turbo/search, processor (pro default) |
@@ -279,6 +280,19 @@ has no Serply options. Select the `serply-search` Profile directly to set `gl`,
 `X-User-Agent`) in `librarium.profiles.serply-search.options`. It deduplicates results by link, trims them to `num`, and
 retries one 502, which Serply does not bill. Its `serply:search` price is
 unavailable until configured.
+
+## Keenable
+
+Keenable (`keenable-search`, `services.keenable.key`) returns up to 10 results
+from Keenable's own web index. It turns off Keenable's Cards, pages Keenable
+writes itself whose URLs expire after a day, so every citation is a real page.
+Excerpts come from `snippet`, because Keenable's `description` is always
+empty. Each response reports its cost in credits at $0.004 a credit, which the
+result reports as `actualCost`; estimates use the `keenable:search` price.
+The `keenable` source is selectable once librarium-spec 1.4.0 lists it; until
+then, select the Profile directly. On Keenable's default data policy, Keenable
+logs the query, results, IP address and user agent with no fixed retention
+period ([data privacy](https://docs.keenable.ai/data-privacy)).
 
 ## Deep options and waiting
 

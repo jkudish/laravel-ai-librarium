@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add the `keenable-search` Profile (Keenable Search, `services.keenable.key`),
+  the PHP binding for librarium-spec 1.4.0's `keenable` source. It returns up
+  to 10 results from Keenable's own index with Cards turned off, excerpts
+  `snippet`, and reports `usage.credits` at $0.004 a credit as the actual
+  cost.
 - SearchAPI surfaces render a `table` text block that has no `answer` (Google
   AI Mode product comparisons since SearchAPI's December 2026 changelog) as a
   Markdown table from its `headers` and `rows`. Before, the text-block
