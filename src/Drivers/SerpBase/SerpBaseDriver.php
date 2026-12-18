@@ -217,10 +217,12 @@ final readonly class SerpBaseDriver implements DefinesSpendingBound, Driver
         $query = data_get($json, 'query');
         $page = data_get($json, 'page');
 
+        // A null credits_charged means SerpBase has not confirmed the charge
+        // yet: the request succeeded and its cost stays unknown.
         if (! is_string($requestId) || trim($requestId) === '' || strlen($requestId) > 255
             || preg_match('/[\x00-\x1f\x7f]/', $requestId) === 1
             || (! is_int($elapsed) && ! is_float($elapsed)) || ! is_finite((float) $elapsed) || $elapsed < 0
-            || (! is_int($credits) && ! is_float($credits)) || ! is_finite((float) $credits) || $credits < 0
+            || ($credits !== null && ((! is_int($credits) && ! is_float($credits)) || ! is_finite((float) $credits) || $credits < 0))
             || $searchType !== $kind
             || ! is_string($query)
             || ! is_int($page) || $page < 1) {

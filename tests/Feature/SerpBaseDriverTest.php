@@ -280,6 +280,18 @@ it('posts news without search-only controls and maps documented article fields',
         ->and($result->profile)->toBe('serpbase-news');
 });
 
+it('accepts an unconfirmed charge as a success with unknown cost', function (): void {
+    Http::fake(['https://api.serpbase.dev/google/search' => Http::response(serpBaseEnvelope('search', [
+        'organic' => [['rank' => 1, 'title' => 'Result', 'link' => 'https://example.com/a']],
+        'credits_charged' => null,
+    ]))]);
+
+    $result = serpBaseDriver()->run(serpBaseRequest());
+
+    expect($result->citations->pluck('source.url')->all())->toBe(['https://example.com/a'])
+        ->and((array) $result->providerMeta)->toBe(['result_count' => 1, 'credits_charged' => null]);
+});
+
 it('distinguishes valid empty results from malformed successful responses', function (mixed $body, bool $valid, string $kind = 'search'): void {
     $body = $body instanceof Closure ? $body() : $body;
     Http::fake(["https://api.serpbase.dev/google/{$kind}" => Http::response($body)]);

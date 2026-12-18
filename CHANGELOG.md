@@ -29,6 +29,9 @@
   the non-retryable `cloro.prompt_refused` instead of a generic provider error.
 - Bing AI Mode `sources` count as citations: since 11 December 2026 Cloro lists
   only the pages the answer cites there.
+- A successful SerpBase response with `credits_charged: null`, which SerpBase
+  sends when it has not confirmed the charge yet, now succeeds with unknown
+  cost instead of failing as `serpbase.invalid_response`.
 - Add the Cloro collector (librarium-spec 1.2): `chatgpt`, `gemini-app`,
   `google-ai-mode`, `google-ai-overview` and the new `bing-ai-mode` engine,
   each with `priority: standard` (a recoverable async task, default) or `live`
