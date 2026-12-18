@@ -133,6 +133,7 @@ it('retrieves each durable variant with one observation and no POST or sleep', f
     ['perplexity', ['deep_effort' => 'medium'], 'resp_durable_123', ['id' => 'resp_durable_123', 'status' => 'in_progress'], 'https://api.perplexity.ai/v1/agent/resp_durable_123'],
     ['perplexity', ['deep_effort' => 'high'], 'resp_durable_123', ['id' => 'resp_durable_123', 'status' => 'in_progress'], 'https://api.perplexity.ai/v1/agent/resp_durable_123'],
     ['parallel', [], 'trun_durable123', ['run_id' => 'trun_durable123', 'status' => 'running', 'processor' => 'pro'], 'https://api.parallel.ai/v1/tasks/runs/trun_durable123'],
+    ['specstream', [], 'rr_durable123', ['data' => ['id' => 'rr_durable123', 'status' => 'running', 'depth' => 'standard']], 'https://api.specstream.ai/v1/research/rr_durable123'],
     ['valyu', [], 'dr-durable-123', ['deepresearch_id' => 'dr-durable-123', 'status' => 'queued', 'mode' => 'standard'], 'https://api.valyu.ai/v1/deepresearch/tasks/dr-durable-123/status'],
     ['openai', [], 'resp_durable_123', ['id' => 'resp_durable_123', 'status' => 'in_progress'], 'https://api.openai.com/v1/responses/resp_durable_123'],
     ['you', [], '123e4567-e89b-12d3-a456-426614174000', ['id' => '123e4567-e89b-12d3-a456-426614174000', 'task_type' => 'research', 'status' => 'running'], 'https://api.you.com/v1/research/123e4567-e89b-12d3-a456-426614174000'],

@@ -108,7 +108,7 @@ it('queues one job, shows the stored Run and lists sources without secrets', fun
     expect(json_decode(Artisan::output(), true, 512, JSON_THROW_ON_ERROR)['id'])->toBe($queued['id']);
     expect(Artisan::call('librarium:sources', ['--json' => true]))->toBe(0);
     $output = Artisan::output();
-    expect(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['sources'])->toHaveCount(17)->and($output)->not->toContain('testing-openai-key', 'placeholder');
+    expect(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['sources'])->toHaveCount(19)->and($output)->not->toContain('testing-openai-key', 'placeholder');
     Http::assertNothingSent();
 });
 

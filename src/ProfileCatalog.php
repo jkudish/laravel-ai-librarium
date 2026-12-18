@@ -13,6 +13,8 @@ use Illuminate\Validation\ValidationException;
 use Jkudish\LaravelAiLibrarium\Drivers\Cloro\CloroDriver;
 use Jkudish\LaravelAiLibrarium\Drivers\LaravelAi\LaravelAiDriver;
 use Jkudish\LaravelAiLibrarium\Drivers\Parallel\ParallelResearchDriver;
+use Jkudish\LaravelAiLibrarium\Drivers\SpecStream\SpecStreamResearchDriver;
+use Jkudish\LaravelAiLibrarium\Drivers\SpecStream\SpecStreamSearchDriver;
 use Jkudish\LaravelAiLibrarium\Drivers\Valyu\ValyuResearchDriver;
 use Jkudish\LaravelAiLibrarium\Profiles\Enums\GroundingPolicy;
 use Jkudish\LaravelAiLibrarium\Profiles\Enums\ObservationMode;
@@ -289,12 +291,16 @@ final class ProfileCatalog
         return $reasons;
     }
 
-    /** Parallel processors and Valyu modes each have their own published price and pricing identity. */
+    /** Parallel processors, Valyu modes and SpecStream speeds and depths each have their own published price and pricing identity. */
     private function pricedResearchTarget(Profile $profile): ?string
     {
+        if ($profile->driver === SpecStreamSearchDriver::class) {
+            return "{$profile->provider}:".(data_get($profile->options, 'speed') === 'fast' ? 'search-fast' : 'search');
+        }
         $target = match ($profile->driver) {
             ParallelResearchDriver::class => $profile->model,
             ValyuResearchDriver::class => data_get($profile->options, 'mode', 'standard'),
+            SpecStreamResearchDriver::class => data_get($profile->options, 'report_depth', 'standard'),
             default => null,
         };
 

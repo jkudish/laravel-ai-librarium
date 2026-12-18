@@ -47,7 +47,13 @@ final readonly class ProfileCompatibility
                 && $provenance->surface === null;
         }
 
-        return $provenance->resultKind === $profile->resultKind
+        // A search answer endpoint that found no answer returns its search
+        // results as a search-only result from the same retrieval.
+        $searchOnly = $profile->resultKind === ResultKind::GroundedAnswer
+            && $provenance->resultKind === ResultKind::SearchResults
+            && $profile->retrievalMethods->values()->all() === [RetrievalMethod::SearchEndpoint];
+
+        return ($provenance->resultKind === $profile->resultKind || $searchOnly)
             && $this->sameValues($profile->corpora, $provenance->corpora)
             && $this->sameValues($profile->retrievalMethods, $provenance->retrievalMethods)
             && match ($profile->observation) {

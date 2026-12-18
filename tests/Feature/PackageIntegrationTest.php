@@ -69,6 +69,7 @@ it('maps the default quick sources to retained driver variants with credentials 
     ['openrouter', 'openrouter-grounded', 'ai.providers.openrouter.key'],
     ['parallel', 'parallel-turbo', 'services.parallel.key'],
     ['perplexity', 'perplexity-sonar-pro', 'services.perplexity.key'],
+    ['specstream', 'specstream-search', 'services.specstream.key'],
     ['tavily', 'tavily-search', 'services.tavily.key'],
     ['valyu', 'valyu-search', 'services.valyu.key'],
     ['you', 'you-answer', 'services.you.key'],
@@ -77,7 +78,7 @@ it('maps the default quick sources to retained driver variants with credentials 
 it('makes every deep source durable', function (string $source): void {
     $profile = app(SourceCatalog::class)->profile($source, 'deep');
     expect(is_a($profile->driver, DurableDriver::class, true))->toBeTrue();
-})->with(['exa', 'gemini', 'openai', 'parallel', 'perplexity', 'valyu', 'you']);
+})->with(['exa', 'gemini', 'openai', 'parallel', 'perplexity', 'specstream', 'valyu', 'you']);
 
 it('keeps model-only overrides separate from the shipped billing identity', function (): void {
     $catalog = app(SourceCatalog::class);

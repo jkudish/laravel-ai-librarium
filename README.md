@@ -53,8 +53,8 @@ A Run's status is `done` when every source succeeded, `partial` when some failed
 
 ## What it does
 
-- Selects sources with `only()`, `skip()`, and saved groups. The shared catalog has 17 research sources and 7 AI answer engines, such as `chatgpt`, `google-ai-overview` and `meta-ai`.
-- Uses `deep()` to choose research-report variants for Exa, Gemini, OpenAI, Parallel, Perplexity, Valyu, and You.com.
+- Selects sources with `only()`, `skip()`, and saved groups. The shared catalog has 19 research sources and 7 AI answer engines, such as `chatgpt`, `google-ai-overview` and `meta-ai`.
+- Uses `deep()` to choose research-report variants for Exa, Gemini, OpenAI, Parallel, Perplexity, SpecStream, Valyu, and You.com.
 - Previews selection and price hints offline with `dryRun()` and `Librarium::sources()`.
 - Admits sources under a USD cap with `maxCost()`.
 - Queues research with `queue()` and resumes durable provider tasks with `Librarium::find($id)?->refresh()`.

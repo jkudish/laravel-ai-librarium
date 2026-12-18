@@ -201,7 +201,7 @@ final readonly class RunRuntime
                 if ((! $profile->allowProviderRouting && $terminal->provider !== $profile->provider) || ! $this->compatibility->acceptsResult($profile, $terminal)) {
                     throw new DriverException('librarium.invalid_result', 'The driver returned a result outside its source binding.', false);
                 }
-                $result = $this->terminal($result, $terminal, $profile->resultKind === ResultKind::SearchResults);
+                $result = $this->terminal($result, $terminal, $terminal->provenance->resultKind === ResultKind::SearchResults);
                 data_forget($state, ['handles.'.$source, 'leases.'.$source]);
                 if ($result['answer'] !== null) {
                     $files['answers/'.$source.'.md'] = $result['answer'];
@@ -212,6 +212,9 @@ final readonly class RunRuntime
             $retryable = $handle !== null && in_array($session->lastDiagnostic()?->category, [FailureCategory::Temporary, FailureCategory::RateLimit], true);
             $result['status'] = $retryable ? 'running' : 'failed';
             $result['error'] = $retryable ? null : ['code' => $exception->errorCode, 'message' => 'The source operation failed. See diagnostics for its error code.', 'retryable' => false];
+            if (! $retryable && $exception->usage?->currency === 'USD') {
+                $result['cost']['reported'] = $exception->usage->actualCost;
+            }
             data_forget($state, 'leases.'.$source);
         } catch (Throwable) {
             $result['status'] = $handle === null ? 'failed' : 'running';
