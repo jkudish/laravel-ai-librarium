@@ -29,7 +29,7 @@ afterEach(function (): void {
 });
 
 it('collects a live surface in one Bearer call and keeps credits and extras out of the Run', function (): void {
-    Http::fake(['https://api.cloro.dev/v1/monitor/chatgpt' => Http::response(['success' => true, 'result' => cloroChatGpt()], 200, ['X-Credits-Charged' => '7'])]);
+    Http::fake(['https://api.cloro.dev/v1/monitor/chatgpt' => Http::response(['success' => true, 'result' => cloroChatGpt()], 200, ['X-Credits-Charged' => '5'])]);
 
     $run = Librarium::research('best crm')->only(['chatgpt'])->options(['chatgpt' => ['priority' => 'live']])->run();
     $result = $run->result('chatgpt');
@@ -42,14 +42,14 @@ it('collects a live surface in one Bearer call and keeps credits and extras out 
         ->and($result['cost'])->toBe(['estimated' => null, 'reported' => null])
         ->and(json_encode($run->toArray()))->not->toContain('entity.example')
         ->and(json_encode($run->evidence('chatgpt')))->toContain('entity.example')
-        ->and($run->evidence('chatgpt')[0]['headers']['x-credits-charged'] ?? null)->toBe(['7']);
+        ->and($run->evidence('chatgpt')[0]['headers']['x-credits-charged'] ?? null)->toBe(['5']);
     Http::assertSentCount(1);
     Http::assertSent(fn (Request $request): bool => $request->hasHeader('Authorization', 'Bearer testing-cloro-key')
         && $request->data() === ['prompt' => 'best crm', 'country' => 'US', 'include' => ['markdown' => true, 'searchQueries' => true]]);
 });
 
 it('maps a live surface with anonymous provenance and the reported credits in provider metadata', function (): void {
-    Http::fake(['*' => Http::response(['success' => true, 'result' => cloroChatGpt()], 200, ['X-Credits-Charged' => '7'])]);
+    Http::fake(['*' => Http::response(['success' => true, 'result' => cloroChatGpt()], 200, ['X-Credits-Charged' => '5'])]);
     config(['librarium.profiles.cloro-chatgpt-live.enabled' => true, 'librarium.profiles.cloro-chatgpt-live.options' => ['country' => 'US']]);
 
     $result = variantRun('cloro-chatgpt-live', 'best crm');
@@ -58,7 +58,7 @@ it('maps a live surface with anonymous provenance and the reported credits in pr
         ->and($result->provenance->surface)->toBe('chatgpt')
         ->and($result->provenance->context['authentication'] ?? null)->toBe(Authentication::Anonymous)
         ->and($result->usage)->toBeNull()
-        ->and($result->providerMeta?->credits_charged)->toBe(7)
+        ->and($result->providerMeta?->credits_charged)->toBe(5)
         ->and($result->providerMeta?->mode)->toBe('live');
 });
 
@@ -207,7 +207,7 @@ it('collects Meta AI with its search queries, and carries ChatGPT search queries
             'citationPills' => [['citationPillId' => 1, 'url' => 'https://matomo.org/gdpr', 'label' => 'Matomo GDPR', 'position' => 1]],
             'searchQueries' => ['Plausible vs Matomo GDPR', ' Plausible vs Matomo GDPR ', 'Matomo consent'],
             'searchSteps' => ['Comparing Plausible and Matomo'],
-        ]], 200, ['X-Credits-Charged' => '8']),
+        ]], 200, ['X-Credits-Charged' => '6']),
         'https://api.cloro.dev/v1/monitor/chatgpt' => Http::sequence()
             ->push(['success' => true, 'result' => [...cloroChatGpt(), 'searchQueries' => ['best crm 2026']]])
             ->push(['success' => true, 'result' => [...cloroChatGpt(), 'searchQueries' => [], 'mapSearchQueries' => []]]),
@@ -256,7 +256,7 @@ it('runs the bing source as US Bing organic results from Cloro', function (): vo
     Http::fake(['https://api.cloro.dev/v1/monitor/bing' => Http::response(['success' => true, 'result' => [
         'organicResults' => [['position' => 1, 'title' => 'Privacy-First Web Analytics', 'link' => 'https://clearanalytics.eu/', 'snippet' => 'Cookie-free.']],
         'ads' => [['title' => 'Ad', 'link' => 'https://ads.example.com/']],
-    ]], 200, ['X-Credits-Charged' => '5'])]);
+    ]], 200, ['X-Credits-Charged' => '3'])]);
 
     $result = Librarium::research('privacy-first analytics')->only(['bing'])->run()->result('bing');
 
@@ -300,7 +300,7 @@ it('maps google vertical news to Cloro News through by_collector and keeps SerpB
     Http::fake(['https://api.cloro.dev/v1/monitor/google/news' => Http::response(['success' => true, 'result' => ['newsResults' => [
         ['position' => 1, 'title' => 'Rates rise', 'link' => 'https://news.example/a', 'snippet' => 'Bank of England.', 'source' => 'Example News', 'date' => '2 hours ago'],
         ['position' => 2, 'title' => 'Duplicate', 'link' => 'https://news.example/a'],
-    ]]], 200, ['X-Credits-Charged' => '5'])]);
+    ]]], 200, ['X-Credits-Charged' => '3'])]);
     $result = Librarium::research('interest rates')->only(['google'])->options(['google' => ['vertical' => 'news']])->run()->result('google');
 
     expect($result['status'])->toBe('done')
@@ -320,8 +320,8 @@ it('rejects a Cloro collector without a country and an unknown priority before a
     Http::assertNothingSent();
 });
 
-it('prices each priority in credits of one account-priced identity', function (string $profile, string $sku, int $credits): void {
-    config(["librarium.profiles.{$profile}.enabled" => true, "librarium.profiles.{$profile}.options" => ['country' => 'US']]);
+it('prices each priority in credits of one account-priced identity', function (string $profile, string $sku, int $credits, array $options = []): void {
+    config(["librarium.profiles.{$profile}.enabled" => true, "librarium.profiles.{$profile}.options" => ['country' => 'US', ...$options]]);
     $bound = variantBound($profile, 'q');
     $quote = variantRequest($profile, 'q')->profile;
 
@@ -330,11 +330,38 @@ it('prices each priority in credits of one account-priced identity', function (s
         ->and($quote->pricingIdentity?->key())->toBe("cloro:{$sku}")
         ->and($quote->pricingUsage?->toArray())->toBe(['credits' => (string) $credits]);
 })->with([
-    ['cloro-chatgpt', 'chatgpt', 5], ['cloro-chatgpt-live', 'chatgpt', 7],
-    ['cloro-google-ai-overview', 'google-ai-overview', 5], ['cloro-bing-ai-mode-live', 'bing-ai-mode', 6],
-    ['cloro-google-search', 'google-search', 5], ['cloro-google-news', 'google-news', 5],
-    ['cloro-meta-ai', 'meta-ai', 4], ['cloro-meta-ai-live', 'meta-ai', 6], ['cloro-bing-search', 'bing-search', 5],
+    ['cloro-chatgpt', 'chatgpt', 5], ['cloro-chatgpt-live', 'chatgpt', 5],
+    ['cloro-gemini', 'gemini', 4], ['cloro-gemini-live', 'gemini', 4],
+    ['cloro-google-ai-mode', 'google-ai-mode', 4], ['cloro-google-ai-mode-live', 'google-ai-mode', 4],
+    ['cloro-google-ai-overview', 'google-ai-overview', 5], ['cloro-google-ai-overview-live', 'google-ai-overview', 5],
+    ['cloro-bing-ai-mode', 'bing-ai-mode', 4], ['cloro-bing-ai-mode-live', 'bing-ai-mode', 4],
+    ['cloro-meta-ai', 'meta-ai', 4], ['cloro-meta-ai-live', 'meta-ai', 4],
+    ['cloro-google-search', 'google-search', 3], ['cloro-google-news', 'google-news', 3], ['cloro-bing-search', 'bing-search', 3],
+    ['cloro-meta-ai', 'meta-ai', 6, ['state' => 'TX']], ['cloro-meta-ai-live', 'meta-ai', 6, ['state' => 'TX']],
 ]);
+
+it('adds state targeting to a decimal-string credit quantity', function (): void {
+    config([
+        'librarium.profiles.cloro-meta-ai-live.enabled' => true,
+        'librarium.profiles.cloro-meta-ai-live.options' => ['country' => 'US', 'state' => 'TX'],
+        'librarium.profiles.cloro-meta-ai-live.pricing.usage.credits' => '4',
+    ]);
+
+    expect(variantRequest('cloro-meta-ai-live', 'q')->profile->pricingUsage?->toArray())->toBe(['credits' => '6']);
+});
+
+it('counts state targeting in a configured quote before admitting either priority', function (string $priority): void {
+    config([
+        'librarium.engines.options' => ['country' => 'US', 'state' => 'TX'],
+        'ai-pricing.prices.cloro:meta-ai.credits' => ['amount' => '0.01', 'per' => '1'],
+    ]);
+    $research = fn () => Librarium::research('q')->only(['meta-ai'])->options(['meta-ai' => ['priority' => $priority]]);
+
+    expect($research()->maxCost('0.05')->dryRun()->toArray()['skipped'])
+        ->toBe([['source' => 'meta-ai', 'reason' => 'over_budget']])
+        ->and($research()->maxCost('0.06')->dryRun()->result('meta-ai')['cost']['estimated'])->toBe('0.06');
+    Http::assertNothingSent();
+})->with(['standard', 'live']);
 
 /** @return array<string, mixed> */
 function cloroChatGpt(): array

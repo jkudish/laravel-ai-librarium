@@ -258,6 +258,7 @@ task. A later refresh can collect a queued task until then, so each task asks
 Cloro to deliver within 1,440 minutes (`deliverWithinMinutes`); Cloro drops a
 task it cannot finish by then without charging it, and the result fails with
 `cloro.task_dropped`. `priority: live` makes one synchronous call and never retries it.
+Both priorities cost the same credits: the base request plus any add-ons.
 
 The answer's `citationPills` and cited `sources` become citations. ChatGPT
 lists every page it read in `sources`, so only the pages it links in its text
@@ -279,8 +280,7 @@ results through the same kind of call, pinned to US results; it reads
 `cost.reported` stays null: `X-Credits-Charged` (sync) and
 `credits.creditsCharged` (async) are kept in evidence. Price estimates come
 from the `cloro:<surface>` identities, which are unavailable until you
-configure your plan's per-credit rate in `ai-pricing.prices` (async base
-credits; live and SERP calls add 2). A free plan allows one concurrent request:
+configure your plan's per-credit rate in `ai-pricing.prices`. A free plan allows one concurrent request:
 a second one fails with `cloro.rate_limited` and is not retried.
 ## Serply
 

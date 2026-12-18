@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Jkudish\LaravelAiLibrarium\Facades\Librarium;
 
 /*
- * About 47 Cloro credits for one pass (async 5/4/4/5, sync 7/6/6/5/5). The
+ * 44 Cloro credits for one pass (async 5/4/4/5, sync 5/4/4/3/3/4/3). The
  * free plan allows one concurrent request, so each case finishes before the
  * next starts; never run this file in parallel.
  */

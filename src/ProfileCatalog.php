@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Jkudish\LaravelAiLibrarium;
 
+use Brick\Math\BigDecimal;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Contracts\Validation\Factory as ValidationFactory;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Jkudish\LaravelAiLibrarium\Drivers\Cloro\CloroDriver;
 use Jkudish\LaravelAiLibrarium\Drivers\LaravelAi\LaravelAiDriver;
 use Jkudish\LaravelAiLibrarium\Drivers\Parallel\ParallelResearchDriver;
 use Jkudish\LaravelAiLibrarium\Drivers\Valyu\ValyuResearchDriver;
@@ -179,6 +181,10 @@ final class ProfileCatalog
                 }
             }
 
+            if (isset($usage['credits']) && is_a($driver, CloroDriver::class, true)) {
+                $stateCredits = CloroDriver::stateTargetingCredits($pricingIdentity->model, $options);
+                $usage['credits'] = (string) BigDecimal::of($usage['credits'])->plus($stateCredits);
+            }
             $pricingUsage = new Usage($usage);
             $pricingUsageConservative = data_get($pricing, 'conservative') === true;
         }

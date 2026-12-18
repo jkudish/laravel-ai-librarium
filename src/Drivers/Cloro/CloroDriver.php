@@ -54,11 +54,9 @@ readonly class CloroDriver implements DefinesSpendingBound, Driver
     /** Bing puts the prompt in its page URL, so Cloro limits the encoded prompt. */
     private const int MAX_BING_ENCODED_PROMPT_BYTES = 3_500;
 
-    /** The sync surcharge Cloro adds to every /v1/monitor call. */
-    private const int SYNC_SURCHARGE_CREDITS = 2;
-
     /**
-     * Async base credits from https://cloro.dev/docs/guides/providers (checked 2026-12-16).
+     * Credits per request before optional state targeting, for both priorities.
+     * Source: https://cloro.com/docs/guides/providers.md (checked 2026-12-18).
      *
      * @var array<string, Endpoint>
      */
@@ -118,13 +116,19 @@ readonly class CloroDriver implements DefinesSpendingBound, Driver
 
     public function spendingBound(DriverRequest $request): SpendingBound
     {
-        [$sku, $endpoint, $live] = $this->descriptor($request->profile);
-        $credits = $endpoint['credits'] + ($live ? self::SYNC_SURCHARGE_CREDITS : 0);
+        [$sku, $endpoint] = $this->descriptor($request->profile);
+        $credits = $endpoint['credits'] + self::stateTargetingCredits($sku, $request->profile->options);
 
         return SpendingBound::billableQuantities(
             new ModelIdentity('cloro', $sku),
             new PricingUsage(['credits' => $credits]),
         );
+    }
+
+    /** @param array<string, mixed> $options */
+    public static function stateTargetingCredits(string $sku, array $options): int
+    {
+        return isset($options['state']) && in_array('state', self::ENDPOINTS[$sku]['options'] ?? [], true) ? 2 : 0;
     }
 
     public function submitDurable(DriverRequest $request): DurableSubmission

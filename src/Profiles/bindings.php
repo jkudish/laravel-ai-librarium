@@ -618,7 +618,7 @@ return [
                 'conservative' => false,
             ],
         ],
-        // Cloro credits: async base cost, plus 2 for a synchronous (live or SERP) call.
+        // Cloro base credits are the same for queued and synchronous requests.
         'cloro-chatgpt' => [
             'driver' => CloroTaskDriver::class,
             'provider' => 'cloro',
@@ -647,7 +647,7 @@ return [
             'enabled' => false,
             'options' => ['country' => null],
             'credential' => config('services.cloro.key'),
-            'pricing' => ['provider' => 'cloro', 'model' => 'chatgpt', 'usage' => ['credits' => 7], 'conservative' => true],
+            'pricing' => ['provider' => 'cloro', 'model' => 'chatgpt', 'usage' => ['credits' => 5], 'conservative' => true],
         ],
         'cloro-gemini' => [
             'driver' => CloroTaskDriver::class,
@@ -677,7 +677,7 @@ return [
             'enabled' => false,
             'options' => ['country' => null],
             'credential' => config('services.cloro.key'),
-            'pricing' => ['provider' => 'cloro', 'model' => 'gemini', 'usage' => ['credits' => 6], 'conservative' => true],
+            'pricing' => ['provider' => 'cloro', 'model' => 'gemini', 'usage' => ['credits' => 4], 'conservative' => true],
         ],
         'cloro-google-ai-mode' => [
             'driver' => CloroTaskDriver::class,
@@ -707,7 +707,7 @@ return [
             'enabled' => false,
             'options' => ['country' => null],
             'credential' => config('services.cloro.key'),
-            'pricing' => ['provider' => 'cloro', 'model' => 'google-ai-mode', 'usage' => ['credits' => 6], 'conservative' => true],
+            'pricing' => ['provider' => 'cloro', 'model' => 'google-ai-mode', 'usage' => ['credits' => 4], 'conservative' => true],
         ],
         'cloro-google-ai-overview' => [
             'driver' => CloroTaskDriver::class,
@@ -737,7 +737,7 @@ return [
             'enabled' => false,
             'options' => ['country' => null],
             'credential' => config('services.cloro.key'),
-            'pricing' => ['provider' => 'cloro', 'model' => 'google-ai-overview', 'usage' => ['credits' => 7], 'conservative' => true],
+            'pricing' => ['provider' => 'cloro', 'model' => 'google-ai-overview', 'usage' => ['credits' => 5], 'conservative' => true],
         ],
         'cloro-bing-ai-mode' => [
             'driver' => CloroTaskDriver::class,
@@ -767,7 +767,7 @@ return [
             'enabled' => false,
             'options' => ['country' => null],
             'credential' => config('services.cloro.key'),
-            'pricing' => ['provider' => 'cloro', 'model' => 'bing-ai-mode', 'usage' => ['credits' => 6], 'conservative' => true],
+            'pricing' => ['provider' => 'cloro', 'model' => 'bing-ai-mode', 'usage' => ['credits' => 4], 'conservative' => true],
         ],
         'cloro-meta-ai' => [
             'driver' => CloroTaskDriver::class,
@@ -797,7 +797,7 @@ return [
             'enabled' => false,
             'options' => ['country' => null],
             'credential' => config('services.cloro.key'),
-            'pricing' => ['provider' => 'cloro', 'model' => 'meta-ai', 'usage' => ['credits' => 6], 'conservative' => true],
+            'pricing' => ['provider' => 'cloro', 'model' => 'meta-ai', 'usage' => ['credits' => 4], 'conservative' => true],
         ],
         'cloro-google-search' => [
             'driver' => CloroDriver::class,
@@ -812,7 +812,7 @@ return [
             'enabled' => false,
             'options' => ['country' => null],
             'credential' => config('services.cloro.key'),
-            'pricing' => ['provider' => 'cloro', 'model' => 'google-search', 'usage' => ['credits' => 5], 'conservative' => true],
+            'pricing' => ['provider' => 'cloro', 'model' => 'google-search', 'usage' => ['credits' => 3], 'conservative' => true],
         ],
         'cloro-google-news' => [
             'driver' => CloroDriver::class,
@@ -827,7 +827,7 @@ return [
             'enabled' => false,
             'options' => ['country' => null],
             'credential' => config('services.cloro.key'),
-            'pricing' => ['provider' => 'cloro', 'model' => 'google-news', 'usage' => ['credits' => 5], 'conservative' => true],
+            'pricing' => ['provider' => 'cloro', 'model' => 'google-news', 'usage' => ['credits' => 3], 'conservative' => true],
         ],
         'cloro-bing-search' => [
             'driver' => CloroDriver::class,
@@ -843,7 +843,7 @@ return [
             // Like JS, the bing research source has no country option and pins US results.
             'options' => ['country' => 'US'],
             'credential' => config('services.cloro.key'),
-            'pricing' => ['provider' => 'cloro', 'model' => 'bing-search', 'usage' => ['credits' => 5], 'conservative' => true],
+            'pricing' => ['provider' => 'cloro', 'model' => 'bing-search', 'usage' => ['credits' => 3], 'conservative' => true],
         ],
         'searchapi' => [
             'driver' => SearchApiDriver::class,
