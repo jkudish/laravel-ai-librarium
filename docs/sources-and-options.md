@@ -176,9 +176,10 @@ caching to those models. This is an SDK integration limitation; OpenRouter
 
 `chatgpt`, `gemini-app`, `google-ai-mode`, `google-ai-overview`, `copilot` and
 `bing-ai-mode` carry `observation: surface`. Set `engines.collector` to
-`searchapi`, `dataforseo`, `cloro`, or the optional `firecrawl` adapter;
-override per engine. DataForSEO supports ChatGPT, Gemini App and Google AI
-Mode; SearchAPI supports all but Bing AI Mode; Cloro supports all but Copilot.
+`searchapi`, `dataforseo`, `cloro`, `serpbase`, or the optional `firecrawl`
+adapter; override per engine. DataForSEO supports ChatGPT, Gemini App and
+Google AI Mode; SearchAPI supports all but Bing AI Mode; Cloro supports all but
+Copilot; SerpBase supports only Google AI Mode.
 An engine its collector does not support is skipped with `no_collector`.
 Engines never join default selection and have no deep variant.
 
@@ -225,7 +226,11 @@ SerpBase uses `services.serpbase.key`. With `collector: serpbase`, the Google
 source's `vertical: news` selects its news endpoint. Locale/page/device controls are driver-level rather
 than shared source options. It makes one POST without retries or pagination;
 relative news dates stay text. Its policy allows query/account/IP logging;
-no zero-retention promise is inferred.
+no zero-retention promise is inferred. As the `google-ai-mode` collector it
+makes one synchronous POST (3 credits) with optional `gl` and `hl`, returns
+the answer's Markdown and the pages it cites, and has no `priority` option.
+A `credits_charged: null` response means SerpBase has not confirmed the charge;
+the result still succeeds and its cost stays unknown.
 
 ## Cloro
 

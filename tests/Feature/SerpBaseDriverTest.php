@@ -280,6 +280,96 @@ it('posts news without search-only controls and maps documented article fields',
         ->and($result->profile)->toBe('serpbase-news');
 });
 
+it('accepts an unconfirmed charge as a success with unknown cost', function (): void {
+    Http::fake(['https://api.serpbase.dev/google/search' => Http::response(serpBaseEnvelope('search', [
+        'organic' => [['rank' => 1, 'title' => 'Result', 'link' => 'https://example.com/a']],
+        'credits_charged' => null,
+    ]))]);
+
+    $result = serpBaseDriver()->run(serpBaseRequest());
+
+    expect($result->citations->pluck('source.url')->all())->toBe(['https://example.com/a'])
+        ->and((array) $result->providerMeta)->toBe(['result_count' => 1, 'credits_charged' => null]);
+});
+
+it('posts one Google AI Mode question and returns its Markdown answer with the cited pages', function (): void {
+    Http::fake(['https://api.serpbase.dev/google/ai_mode' => Http::response([
+        'status' => 0,
+        'request_id' => 'sb-ai-1',
+        'elapsed_ms' => 5300,
+        'credits_charged' => 3,
+        'ai_mode' => [
+            'text' => 'Plain text answer.',
+            'markdown' => "## Heat pumps\n\n- Move heat",
+            'sources' => [
+                ['title' => 'Energy.gov', 'link' => 'https://www.energy.gov/heat-pumps', 'page_title' => 'Heat Pump Systems', 'snippet' => 'A heat pump moves heat.'],
+                ['title' => 'Dupe', 'link' => 'https://www.energy.gov/heat-pumps'],
+                ['title' => 'No link'],
+                ['title' => 'Unsafe', 'link' => 'https://user:pass@example.com'],
+                ['title' => 'Wikipedia', 'link' => 'https://en.wikipedia.org/wiki/Heat_pump'],
+            ],
+        ],
+    ])]);
+
+    $result = serpBaseDriver()->run(serpBaseAiModeRequest(['gl' => 'de', 'hl' => 'de']));
+
+    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.serpbase.dev/google/ai_mode'
+        && $request->hasHeader('X-API-Key', 'testing-serpbase-key')
+        && $request->data() === ['q' => 'how does a heat pump work', 'hl' => 'de', 'gl' => 'de']);
+    Http::assertSentCount(1);
+    expect($result->content)->toBe("## Heat pumps\n\n- Move heat")
+        ->and($result->profile)->toBe('serpbase-google-ai-mode')
+        ->and($result->provenance->resultKind)->toBe(ResultKind::SurfaceObservation)
+        ->and($result->provenance->collector)->toBe('serpbase')
+        ->and($result->provenance->surface)->toBe('google_ai_mode')
+        ->and($result->provenance->observationMode)->toBe(ObservationMode::SurfaceSnapshot)
+        ->and($result->citations->pluck('source.url')->all())->toBe([
+            'https://www.energy.gov/heat-pumps',
+            'https://en.wikipedia.org/wiki/Heat_pump',
+        ])
+        ->and($result->citations->pluck('source.title')->all())->toBe(['Heat Pump Systems', 'Wikipedia'])
+        ->and($result->citations->pluck('source.publisher')->all())->toBe(['Energy.gov', 'Wikipedia'])
+        ->and($result->citations->first()?->excerpt)->toBe('A heat pump moves heat.')
+        ->and((array) $result->providerMeta)->toBe(['result_count' => 2, 'credits_charged' => 3]);
+});
+
+it('reads a Google AI Mode answer from text, without sources, or fails it when malformed', function (mixed $aiMode, ?string $content): void {
+    Http::fake(['https://api.serpbase.dev/google/ai_mode' => Http::response([
+        'status' => 0,
+        'request_id' => 'sb-ai-2',
+        'elapsed_ms' => 10,
+        'credits_charged' => null,
+        'ai_mode' => $aiMode,
+    ])]);
+    $run = fn () => serpBaseDriver()->run(serpBaseAiModeRequest());
+
+    if ($content === null) {
+        expect($run)->toThrow(DriverException::class, 'malformed');
+    } else {
+        expect($run()->content)->toBe($content)->and($run()->citations)->toHaveCount(0);
+    }
+})->with([
+    'text fallback, no sources' => [['text' => 'Paris.', 'markdown' => '  '], 'Paris.'],
+    'empty sources' => [['markdown' => 'Paris.', 'sources' => []], 'Paris.'],
+    'no answer text' => [['text' => '', 'markdown' => ''], null],
+    'missing ai_mode' => [null, null],
+    'sources object' => [['text' => 'ok', 'sources' => ['link' => 'https://example.com']], null],
+    'credential reflected' => [['text' => 'testing-serpbase-key'], null],
+]);
+
+it('rejects Search-only options on Google AI Mode before dispatch and bounds its spend at 3 credits', function (): void {
+    Http::fake();
+
+    expect(fn () => serpBaseDriver()->run(serpBaseAiModeRequest(['page' => 2])))
+        ->toThrow(DriverException::class);
+    Http::assertNothingSent();
+
+    $bound = serpBaseDriver()->spendingBound(serpBaseAiModeRequest());
+    expect($bound->pricingIdentity?->provider)->toBe('serpbase')
+        ->and($bound->pricingIdentity?->model)->toBe('google-ai-mode')
+        ->and((string) $bound->quantities?->quantity('credits'))->toBe('3');
+});
+
 it('distinguishes valid empty results from malformed successful responses', function (mixed $body, bool $valid, string $kind = 'search'): void {
     $body = $body instanceof Closure ? $body() : $body;
     Http::fake(["https://api.serpbase.dev/google/{$kind}" => Http::response($body)]);
@@ -492,6 +582,38 @@ function serpBaseRequest(
         profile: $profile,
         prompt: $prompt,
         deadline: $deadline ?? CarbonImmutable::now()->addSeconds(30),
+        progressCallback: static fn (): null => null,
+    );
+}
+
+/** @param array<string, mixed> $options */
+function serpBaseAiModeRequest(array $options = []): DriverRequest
+{
+    $profile = new Profile(
+        id: 'serpbase-google-ai-mode',
+        driver: SerpBaseDriver::class,
+        provider: 'serpbase',
+        model: null,
+        resultKind: ResultKind::SurfaceObservation,
+        grounding: GroundingPolicy::Optional,
+        observation: ObservationMode::SurfaceSnapshot,
+        corpora: collect([Corpus::Web]),
+        retrievalMethods: collect([RetrievalMethod::SurfaceCollector]),
+        prompt: '{{ query }}',
+        enabled: true,
+        options: $options,
+        credential: 'testing-serpbase-key',
+        pricingIdentity: new ModelIdentity('serpbase', 'google-ai-mode'),
+        pricingUsage: new PricingUsage(['credits' => 3]),
+        pricingUsageConservative: true,
+    );
+
+    return new DriverRequest(
+        requestId: 'request-serpbase-ai-1',
+        requestedProfile: $profile,
+        profile: $profile,
+        prompt: 'how does a heat pump work',
+        deadline: CarbonImmutable::now()->addSeconds(60),
         progressCallback: static fn (): null => null,
     );
 }
