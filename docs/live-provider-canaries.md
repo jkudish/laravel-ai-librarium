@@ -14,8 +14,8 @@ Cloro standard (async task) and live (sync) are distinct boundaries per
 surface, and its `google` web and news calls are a SERP boundary.
 
 `composer test:live:cloro` (needs `LIBRARIUM_LIVE_TESTS=1` and `CLORO_API_KEY`)
-runs four standard surfaces, three live surfaces and Google web and news once
-each: about 47 credits. Cloro's free plan allows one concurrent request, so the
+runs four standard surfaces, four live surfaces, Google web and news, and Bing
+web once each: 44 base credits. Cloro's free plan allows one concurrent request, so the
 cases run sequentially and must not run in parallel. It reports credits, not
 USD; read them from `x-credits-charged` or `credits.creditsCharged` in
 evidence and check `GET /v1/credits` before and after.
