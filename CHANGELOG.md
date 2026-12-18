@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Add SerpBase as a `google-ai-mode` collector (librarium-spec 1.4):
+  `serpbase-google-ai-mode` makes one synchronous POST to SerpBase's Google AI
+  Mode endpoint for 3 credits, with optional `gl` and `hl`. It returns the
+  answer's Markdown (plain text when Markdown is empty) and the pages it cites;
+  a short answer may cite none. There is no `priority` option. Results report
+  `cost.reported: null`; the credits stay in the evidence.
+- A successful SerpBase response with `credits_charged: null`, which SerpBase
+  sends when it has not confirmed the charge yet, now succeeds with unknown
+  cost instead of failing as `serpbase.invalid_response`.
 - SearchAPI surfaces render a `table` text block that has no `answer` (Google
   AI Mode product comparisons since SearchAPI's December 2026 changelog) as a
   Markdown table from its `headers` and `rows`. Before, the text-block

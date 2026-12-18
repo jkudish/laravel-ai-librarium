@@ -34,7 +34,7 @@ use Jkudish\LaravelAiLibrarium\SpendingBound;
 use Jkudish\LaravelAiPricing\ValueObjects\ModelIdentity;
 use Jkudish\LaravelAiPricing\ValueObjects\Usage as PricingUsage;
 
-/** Runs one synchronous SerpBase Google Search or Google News request. */
+/** Runs one synchronous SerpBase Google Search, Google News or Google AI Mode request. */
 final readonly class SerpBaseDriver implements DefinesSpendingBound, Driver
 {
     private const string BASE_URL = 'https://api.serpbase.dev';
@@ -87,7 +87,9 @@ final readonly class SerpBaseDriver implements DefinesSpendingBound, Driver
             throw $this->businessFailure($status);
         }
 
-        return $this->result($request, $json, $kind);
+        return $kind === 'ai_mode'
+            ? $this->aiModeResult($request, $json)
+            : $this->result($request, $json, $kind);
     }
 
     public function spendingBound(DriverRequest $request): SpendingBound
@@ -96,6 +98,7 @@ final readonly class SerpBaseDriver implements DefinesSpendingBound, Driver
         $model = match ($profile->id) {
             'serpbase-search' => ($profile->options['include_rich_results'] ?? false) === false ? 'search' : null,
             'serpbase-news' => 'news',
+            'serpbase-google-ai-mode' => 'google-ai-mode',
             default => null,
         };
 
@@ -105,7 +108,7 @@ final readonly class SerpBaseDriver implements DefinesSpendingBound, Driver
 
         return SpendingBound::billableQuantities(
             new ModelIdentity('serpbase', $model),
-            new PricingUsage(['credits' => 1]),
+            new PricingUsage(['credits' => $model === 'google-ai-mode' ? 3 : 1]),
         );
     }
 
@@ -115,17 +118,19 @@ final readonly class SerpBaseDriver implements DefinesSpendingBound, Driver
         $kind = match ($profile->id) {
             'serpbase-search' => 'search',
             'serpbase-news' => 'news',
+            'serpbase-google-ai-mode' => 'ai_mode',
             default => null,
         };
+        $surface = $kind === 'ai_mode';
 
         if ($kind === null
             || $profile->provider !== 'serpbase'
             || $profile->model !== null
-            || $profile->resultKind !== ResultKind::SearchResults
-            || $profile->grounding !== GroundingPolicy::None
-            || $profile->observation !== ObservationMode::ApiOutput
+            || $profile->resultKind !== ($surface ? ResultKind::SurfaceObservation : ResultKind::SearchResults)
+            || $profile->grounding !== ($surface ? GroundingPolicy::Optional : GroundingPolicy::None)
+            || $profile->observation !== ($surface ? ObservationMode::SurfaceSnapshot : ObservationMode::ApiOutput)
             || $profile->corpora->values()->all() !== [$kind === 'news' ? Corpus::News : Corpus::Web]
-            || $profile->retrievalMethods->values()->all() !== [RetrievalMethod::SearchEndpoint]) {
+            || $profile->retrievalMethods->values()->all() !== [$surface ? RetrievalMethod::SurfaceCollector : RetrievalMethod::SearchEndpoint]) {
             throw new DriverException(
                 'serpbase.invalid_profile',
                 'The SerpBase Profile has incompatible identity or provenance semantics.',
@@ -133,9 +138,11 @@ final readonly class SerpBaseDriver implements DefinesSpendingBound, Driver
             );
         }
 
-        $allowed = $kind === 'search'
-            ? ['hl', 'gl', 'page', 'device', 'include_rich_results']
-            : ['hl', 'gl', 'page'];
+        $allowed = match ($kind) {
+            'search' => ['hl', 'gl', 'page', 'device', 'include_rich_results'],
+            'news' => ['hl', 'gl', 'page'],
+            default => ['hl', 'gl'],
+        };
         $rules = ['query' => ['bail', 'required', 'string']];
         foreach (self::profileOptionRules() as $key => $rule) {
             if (in_array($key, $allowed, true)) {
@@ -217,13 +224,13 @@ final readonly class SerpBaseDriver implements DefinesSpendingBound, Driver
         $query = data_get($json, 'query');
         $page = data_get($json, 'page');
 
+        // A null credits_charged means SerpBase has not confirmed the charge
+        // yet: the request succeeded and its cost stays unknown.
         if (! is_string($requestId) || trim($requestId) === '' || strlen($requestId) > 255
             || preg_match('/[\x00-\x1f\x7f]/', $requestId) === 1
             || (! is_int($elapsed) && ! is_float($elapsed)) || ! is_finite((float) $elapsed) || $elapsed < 0
-            || (! is_int($credits) && ! is_float($credits)) || ! is_finite((float) $credits) || $credits < 0
-            || $searchType !== $kind
-            || ! is_string($query)
-            || ! is_int($page) || $page < 1) {
+            || ($credits !== null && ((! is_int($credits) && ! is_float($credits)) || ! is_finite((float) $credits) || $credits < 0))
+            || ($kind !== 'ai_mode' && ($searchType !== $kind || ! is_string($query) || ! is_int($page) || $page < 1))) {
             throw $this->invalidResponse();
         }
 
@@ -280,6 +287,82 @@ final readonly class SerpBaseDriver implements DefinesSpendingBound, Driver
                 'credits_charged' => data_get($json, 'credits_charged'),
             ],
         ), [(string) $request->profile->credential], $this->invalidResponse());
+    }
+
+    /**
+     * AI Mode returns the answer as markdown and plain text, and the pages it
+     * cites in sources[] with their own URLs. A short answer may cite nothing;
+     * a source without a safe link is dropped.
+     *
+     * @param  array<array-key, mixed>  $json
+     */
+    private function aiModeResult(DriverRequest $request, array $json): ResearchResult
+    {
+        $credential = (string) $request->profile->credential;
+        if ($this->containsCredential($json, $credential)) {
+            throw $this->invalidResponse();
+        }
+
+        $answer = $this->record(data_get($json, 'ai_mode'));
+        $content = null;
+        foreach (['markdown', 'text'] as $field) {
+            $value = data_get($answer, $field);
+            if (is_string($value) && trim($value) !== '') {
+                $content = trim((string) preg_replace('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/', '', $value));
+                break;
+            }
+        }
+        if ($content === null || $content === '') {
+            throw $this->invalidResponse();
+        }
+
+        /** @var Collection<int, Citation> $citations */
+        $citations = collect();
+        $seen = [];
+        $sources = array_key_exists('sources', $answer) ? $this->records($answer['sources'], false) : [];
+        foreach ($sources as $source) {
+            $url = $this->evidenceUrl(data_get($source, 'link'));
+            if ($url === null || isset($seen[$url])) {
+                continue;
+            }
+            $seen[$url] = true;
+            $publisher = $this->str(data_get($source, 'title'));
+            $citations->push(Citation::make(
+                derivation: CitationDerivation::CollectorExtracted,
+                source: new Source(
+                    kind: SourceKind::WebPage,
+                    url: $url,
+                    title: $this->str(data_get($source, 'page_title')) ?? $publisher,
+                    publisher: $publisher,
+                ),
+                excerpt: $this->str(data_get($source, 'snippet')),
+            ));
+        }
+
+        $completedAt = CarbonImmutable::now();
+
+        return TerminalRedaction::guard(ResearchResult::make(
+            contentFormat: ContentFormat::Markdown,
+            content: $content,
+            requestedProfile: $request->requestedProfile->id,
+            provider: $request->profile->provider,
+            profile: $request->profile->id,
+            provenance: new ResultProvenance(
+                resultKind: $request->profile->resultKind,
+                retrievalMethods: $request->profile->retrievalMethods,
+                corpora: $request->profile->corpora,
+                observedAt: $completedAt,
+                collector: 'serpbase',
+                surface: 'google_ai_mode',
+                observationMode: ObservationMode::SurfaceSnapshot,
+            ),
+            citations: $citations,
+            completedAt: $completedAt,
+            providerMeta: (object) [
+                'result_count' => $citations->count(),
+                'credits_charged' => data_get($json, 'credits_charged'),
+            ],
+        ), [$credential], $this->invalidResponse());
     }
 
     /**
