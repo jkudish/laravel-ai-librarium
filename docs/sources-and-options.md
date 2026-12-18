@@ -15,6 +15,7 @@ name or a group/source collision is an error.
 
 | Source | Quick | Deep | Public options |
 | --- | --- | --- | --- |
+| bing | Bing results via Cloro (US) | None | None |
 | brave | Answers | None | results: answer/search |
 | claude | Web-search chat | None | model, collector: direct/dataforseo |
 | exa | Search | Research | None |
@@ -175,11 +176,12 @@ caching to those models. This is an SDK integration limitation; OpenRouter
 
 ## Engines are named-only sources
 
-`chatgpt`, `gemini-app`, `google-ai-mode`, `google-ai-overview`, `copilot` and
-`bing-ai-mode` carry `observation: surface`. Set `engines.collector` to
+`chatgpt`, `gemini-app`, `google-ai-mode`, `google-ai-overview`, `copilot`,
+`bing-ai-mode` and `meta-ai` carry `observation: surface`. Set `engines.collector` to
 `searchapi`, `dataforseo`, `cloro`, or the optional `firecrawl` adapter;
 override per engine. DataForSEO supports ChatGPT, Gemini App and Google AI
-Mode; SearchAPI supports all but Bing AI Mode; Cloro supports all but Copilot.
+Mode; SearchAPI supports all but Bing AI Mode and Meta AI; Cloro supports all
+but Copilot.
 An engine its collector does not support is skipped with `no_collector`.
 Engines never join default selection and have no deep variant.
 
@@ -231,8 +233,8 @@ no zero-retention promise is inferred.
 ## Cloro
 
 Cloro (`services.cloro.key`, Bearer) collects ChatGPT, Gemini App, Google AI
-Mode, Google AI Overview and Bing AI Mode (`bing.com/copilotsearch`, a
-different product from `copilot`) in logged-out browser sessions, so results
+Mode, Google AI Overview, Bing AI Mode (`bing.com/copilotsearch`, a
+different product from `copilot`) and Meta AI (`meta.ai`) in logged-out browser sessions, so results
 carry `context.authentication: anonymous` and no model choice. ChatGPT reports
 `model` only sometimes. `country`, an uppercase ISO code, is required and has
 no default; put it in the collector `options`:
@@ -243,24 +245,37 @@ no default; put it in the collector `options`:
 ```
 
 Google AI Mode and the Google endpoints also accept `hl`, `location` and
-`device`; the Google News endpoint accepts `hl` and `device`.
+`device`; the Google News endpoint accepts `hl` and `device`. ChatGPT, Gemini
+App, Bing AI Mode and Meta AI accept a US `state` such as `TX` with `country:
+US` (+2 credits).
 
 `priority: standard` (default) submits one async task under an idempotency key
 derived from the Run and saves its signed handle; a lost acknowledgement is
 recovered from Cloro's 409 instead of creating a second task. Cloro deletes
 finished tasks 24 hours after they were created, so a handle refreshed later
 fails with the non-retryable `cloro.task_expired`, although Cloro billed the
-task. `priority: live` makes one synchronous call and never retries it.
+task. A later refresh can collect a queued task until then, so each task asks
+Cloro to deliver within 1,440 minutes (`deliverWithinMinutes`); Cloro drops a
+task it cannot finish by then without charging it, and the result fails with
+`cloro.task_dropped`. `priority: live` makes one synchronous call and never retries it.
 
-The answer's `sources` and `citationPills` become citations. ChatGPT
-entities, fan-out queries, shopping cards, ads and every other extra stay in
-the redacted evidence only. Google AI Overview fails with `cloro.no_ai_overview`
+The answer's `citationPills` and cited `sources` become citations. ChatGPT
+lists every page it read in `sources`, so only the pages it links in its text
+are citations and all of them become `search_results`. ChatGPT and Meta AI
+results carry `search_queries`, the web searches the engine reported running,
+when Cloro returns them; ChatGPT leaves them out of most logged-out answers.
+Entities, shopping cards, ads and every other extra stay in the redacted
+evidence only. Bing AI Mode and Meta AI decline some prompts, Meta AI most
+English "best X" questions; those fail with the non-retryable
+`cloro.prompt_refused` and cost nothing. Google AI Overview fails with `cloro.no_ai_overview`
 when Google shows none; Cloro still charges the add-on, and organic results
 never substitute. Bing AI Mode prompts are limited to 3,500 characters once
 URL-encoded (388 CJK characters), checked before any request.
 
 The `google` collector makes one synchronous call for web and, with `vertical:
-news`, Google News; it has no `priority`. Cloro reports credits, not USD, so
+news`, Google News; it has no `priority`. The `bing` source is Bing's organic
+results through the same kind of call, pinned to US results; it reads
+`librarium.sources.bing.key` or `services.cloro.key`. Cloro reports credits, not USD, so
 `cost.reported` stays null: `X-Credits-Charged` (sync) and
 `credits.creditsCharged` (async) are kept in evidence. Price estimates come
 from the `cloro:<surface>` identities, which are unavailable until you

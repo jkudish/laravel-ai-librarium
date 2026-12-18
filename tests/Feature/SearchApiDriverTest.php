@@ -537,7 +537,7 @@ it('registers SearchAPI engines in shared catalog order without adding API basel
     config(['librarium.engines.collector' => 'searchapi']);
     expect(app(ProfileCatalog::class)->find('searchapi')?->isEligible())->toBeTrue()
         ->and(array_column(Librarium::sources()['engines'], 'id'))->toBe([
-            'chatgpt', 'gemini-app', 'google-ai-mode', 'google-ai-overview', 'copilot', 'bing-ai-mode',
+            'chatgpt', 'gemini-app', 'google-ai-mode', 'google-ai-overview', 'copilot', 'bing-ai-mode', 'meta-ai',
         ]);
 });
 

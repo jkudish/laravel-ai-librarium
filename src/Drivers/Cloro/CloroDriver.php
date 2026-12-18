@@ -58,18 +58,20 @@ readonly class CloroDriver implements DefinesSpendingBound, Driver
     private const int SYNC_SURCHARGE_CREDITS = 2;
 
     /**
-     * Async base credits from https://cloro.dev/docs/guides/providers (checked 2026-11-27).
+     * Async base credits from https://cloro.dev/docs/guides/providers (checked 2026-12-16).
      *
      * @var array<string, Endpoint>
      */
     private const array ENDPOINTS = [
-        'chatgpt' => ['path' => 'chatgpt', 'task' => 'CHATGPT', 'input' => 'prompt', 'kind' => 'surface', 'surface' => 'chatgpt', 'credits' => 5, 'async' => true, 'options' => ['country']],
-        'gemini' => ['path' => 'gemini', 'task' => 'GEMINI', 'input' => 'prompt', 'kind' => 'surface', 'surface' => 'gemini', 'credits' => 4, 'async' => true, 'options' => ['country']],
+        'chatgpt' => ['path' => 'chatgpt', 'task' => 'CHATGPT', 'input' => 'prompt', 'kind' => 'surface', 'surface' => 'chatgpt', 'credits' => 5, 'async' => true, 'options' => ['country', 'state']],
+        'gemini' => ['path' => 'gemini', 'task' => 'GEMINI', 'input' => 'prompt', 'kind' => 'surface', 'surface' => 'gemini', 'credits' => 4, 'async' => true, 'options' => ['country', 'state']],
         'google-ai-mode' => ['path' => 'aimode', 'task' => 'AIMODE', 'input' => 'prompt', 'kind' => 'surface', 'surface' => 'google_ai_mode', 'credits' => 4, 'async' => true, 'options' => ['country', 'hl', 'location', 'device'], 'devices' => ['desktop', 'mobile']],
         'google-ai-overview' => ['path' => 'google', 'task' => 'GOOGLE', 'input' => 'query', 'kind' => 'surface', 'surface' => 'google_ai_overview', 'credits' => 5, 'async' => true, 'options' => ['country', 'hl', 'location', 'device'], 'devices' => ['desktop', 'mobile', 'ios', 'android']],
-        'bing-ai-mode' => ['path' => 'bing/aimode', 'task' => 'BING_AIMODE', 'input' => 'prompt', 'kind' => 'surface', 'surface' => 'bing_ai_mode', 'credits' => 4, 'async' => true, 'options' => ['country']],
+        'bing-ai-mode' => ['path' => 'bing/aimode', 'task' => 'BING_AIMODE', 'input' => 'prompt', 'kind' => 'surface', 'surface' => 'bing_ai_mode', 'credits' => 4, 'async' => true, 'options' => ['country', 'state']],
+        'meta-ai' => ['path' => 'meta-ai', 'task' => 'META_AI', 'input' => 'prompt', 'kind' => 'surface', 'surface' => 'meta_ai', 'credits' => 4, 'async' => true, 'options' => ['country', 'state']],
         'google-search' => ['path' => 'google', 'task' => 'GOOGLE', 'input' => 'query', 'kind' => 'search', 'surface' => null, 'credits' => 3, 'async' => false, 'options' => ['country', 'hl', 'location', 'device'], 'devices' => ['desktop', 'mobile', 'ios', 'android']],
         'google-news' => ['path' => 'google/news', 'task' => 'GOOGLE_NEWS', 'input' => 'query', 'kind' => 'news', 'surface' => null, 'credits' => 3, 'async' => false, 'options' => ['country', 'hl', 'device'], 'devices' => ['desktop', 'mobile', 'ios', 'android']],
+        'bing-search' => ['path' => 'bing', 'task' => 'BING', 'input' => 'query', 'kind' => 'search', 'surface' => null, 'credits' => 3, 'async' => false, 'options' => ['country']],
     ];
 
     public function __construct(private CloroResultMapper $mapper) {}
@@ -79,6 +81,8 @@ readonly class CloroDriver implements DefinesSpendingBound, Driver
     {
         return [
             'country' => ['bail', 'required', 'string', 'regex:/^[A-Z]{2}$/D'],
+            // US state targeting (+2 credits); Cloro accepts it only with country US.
+            'state' => ['bail', 'sometimes', 'string', 'regex:/^[A-Z]{2}$/D'],
             'hl' => ['bail', 'sometimes', 'string', 'regex:/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/D'],
             'location' => ['bail', 'sometimes', 'string', 'min:1', 'max:255'],
             'device' => ['bail', 'sometimes', 'string', 'in:desktop,mobile,ios,android'],
@@ -179,7 +183,9 @@ readonly class CloroDriver implements DefinesSpendingBound, Driver
     private function submit(DriverRequest $request, array $endpoint, array $payload): string
     {
         $key = 'librarium-'.$request->requestId.'-'.$request->profile->id;
-        $body = ['taskType' => $endpoint['task'], 'payload' => $payload, 'idempotencyKey' => $key];
+        // A later refresh can still collect a queued task until Cloro deletes it
+        // 24 hours after submission, so Cloro may drop it, free, only by then.
+        $body = ['taskType' => $endpoint['task'], 'payload' => $payload, 'idempotencyKey' => $key, 'deliverWithinMinutes' => 1440];
 
         // The idempotency key makes a second attempt safe: Cloro answers a
         // reused key with 409 and the existing task instead of a new task.
@@ -266,6 +272,8 @@ readonly class CloroDriver implements DefinesSpendingBound, Driver
             throw match (data_get($result, 'error.code')) {
                 'INSUFFICIENT_CREDITS' => new DriverException('cloro.insufficient_credits', 'The Cloro account ran out of credits before the task ran.', false),
                 'BILLING_SUSPENDED' => new DriverException('cloro.billing_suspended', 'Cloro suspended the account for an overdue invoice.', false),
+                'PROMPT_REFUSED' => self::promptRefused(),
+                'DELIVERY_DEADLINE_EXCEEDED' => new DriverException('cloro.task_dropped', 'Cloro dropped the task at its delivery deadline without charging it.', false),
                 default => new DriverException('cloro.task_failed', 'Cloro could not complete the task.', false),
             };
         }
@@ -315,6 +323,7 @@ readonly class CloroDriver implements DefinesSpendingBound, Driver
         if (array_diff(array_keys($options), $endpoint['options']) !== []
             || ! is_string($country) || preg_match('/^[A-Z]{2}$/D', $country) !== 1
             || ($device !== null && ! in_array($device, $endpoint['devices'] ?? [], true))
+            || (isset($options['state']) && (! is_string($options['state']) || preg_match('/^[A-Z]{2}$/D', $options['state']) !== 1 || $country !== 'US'))
             || (isset($options['hl']) && ! is_string($options['hl']))
             || (isset($options['location']) && (! is_string($options['location']) || trim($options['location']) === '' || mb_strlen($options['location']) > 255))) {
             throw new DriverException('cloro.invalid_options', 'The Cloro Profile received unsupported or invalid controls.', false);
@@ -322,7 +331,12 @@ readonly class CloroDriver implements DefinesSpendingBound, Driver
 
         $payload = [$endpoint['input'] => $prompt, ...$options];
         $include = match ($endpoint['kind']) {
-            'surface' => $endpoint['surface'] === 'google_ai_overview' ? ['aioverview' => ['markdown' => true]] : ['markdown' => true],
+            'surface' => match ($endpoint['surface']) {
+                'google_ai_overview' => ['aioverview' => ['markdown' => true]],
+                // Free. ChatGPT leaves them out of most logged-out answers.
+                'chatgpt' => ['markdown' => true, 'searchQueries' => true],
+                default => ['markdown' => true],
+            },
             default => null,
         };
         if ($include !== null) {
@@ -392,7 +406,8 @@ readonly class CloroDriver implements DefinesSpendingBound, Driver
             $response->status() === 429 => new DriverException('cloro.rate_limited', $code === 'CONCURRENCY_LIMIT_EXCEEDED'
                 ? 'Every Cloro concurrency slot of the plan is in use.'
                 : 'Cloro rate limited this request.'),
-            $response->status() === 400 => new DriverException('cloro.invalid_request', 'Cloro rejected the request fields.', false),
+            $response->status() === 422 && $code === 'PROMPT_REFUSED' => self::promptRefused(),
+            in_array($response->status(), [400, 422], true) => new DriverException('cloro.invalid_request', 'Cloro rejected the request fields.', false),
             $response->serverError() => new DriverException('cloro.unavailable', 'Cloro is temporarily unavailable.'),
             default => new DriverException('cloro.provider', 'Cloro reported an error for this request.', false),
         };
@@ -421,6 +436,12 @@ readonly class CloroDriver implements DefinesSpendingBound, Driver
         }
 
         return max(1, (int) floor($remaining));
+    }
+
+    /** Bing AI Mode and Meta AI decline some prompts on every attempt, at no charge. */
+    private static function promptRefused(): DriverException
+    {
+        return new DriverException('cloro.prompt_refused', 'The engine declined to answer this prompt; Cloro charged nothing.', false);
     }
 
     public static function invalidResponse(string $message): DriverException

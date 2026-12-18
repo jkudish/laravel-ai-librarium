@@ -45,7 +45,7 @@ it('collects a live surface in one Bearer call and keeps credits and extras out 
         ->and($run->evidence('chatgpt')[0]['headers']['x-credits-charged'] ?? null)->toBe(['7']);
     Http::assertSentCount(1);
     Http::assertSent(fn (Request $request): bool => $request->hasHeader('Authorization', 'Bearer testing-cloro-key')
-        && $request->data() === ['prompt' => 'best crm', 'country' => 'US', 'include' => ['markdown' => true]]);
+        && $request->data() === ['prompt' => 'best crm', 'country' => 'US', 'include' => ['markdown' => true, 'searchQueries' => true]]);
 });
 
 it('maps a live surface with anonymous provenance and the reported credits in provider metadata', function (): void {
@@ -91,6 +91,8 @@ it('submits a standard task under a Run idempotency key and finishes it on refre
             'taskType' => 'GEMINI',
             'payload' => ['prompt' => 'hello', 'country' => 'US', 'include' => ['markdown' => true]],
             'idempotencyKey' => 'librarium-'.$id.'-cloro-gemini',
+            // The research deadline, so Cloro drops a task Librarium would no longer use.
+            'deliverWithinMinutes' => 1440,
         ]);
 });
 
@@ -167,6 +169,8 @@ it('maps provider failures to stable codes and never retries a paid live call', 
     'no credits' => [403, ['code' => 'INSUFFICIENT_CREDITS', 'message' => 'Insufficient credits'], 'cloro.insufficient_credits'],
     'suspended' => [403, ['code' => 'BILLING_SUSPENDED', 'message' => 'Suspended'], 'cloro.billing_suspended'],
     'concurrency' => [429, ['code' => 'CONCURRENCY_LIMIT_EXCEEDED', 'message' => 'Concurrency limit exceeded', 'details' => ['limit' => 1]], 'cloro.rate_limited'],
+    'declined prompt' => [422, ['code' => 'PROMPT_REFUSED', 'message' => 'Refused'], 'cloro.prompt_refused'],
+    'bad fields' => [422, ['code' => 'VALIDATION_ERROR', 'message' => 'Invalid'], 'cloro.invalid_request'],
 ]);
 
 it('fails a finished task by its error code', function (): void {
@@ -177,6 +181,91 @@ it('fails a finished task by its error code', function (): void {
     });
 
     expect(Librarium::research('q')->only(['chatgpt'])->run()->result('chatgpt')['error']['code'])->toBe('cloro.insufficient_credits');
+});
+
+it('names a task that failed as declined or past its delivery deadline', function (string $error, string $code): void {
+    Http::fake(function (Request $request) use ($error) {
+        return $request->method() === 'POST'
+            ? Http::response(['success' => true, 'task' => ['id' => CLORO_TASK_ID, 'taskType' => 'META_AI', 'status' => 'QUEUED']])
+            : Http::response(cloroTask('META_AI', 'FAILED', ['error' => ['code' => $error, 'message' => 'Failed']]));
+    });
+
+    $result = Librarium::research('best retinol serums')->only(['meta-ai'])->run()->result('meta-ai');
+
+    expect($result['error']['code'])->toBe($code)->and($result['error']['retryable'])->toBeFalse();
+})->with([
+    ['PROMPT_REFUSED', 'cloro.prompt_refused'],
+    // Not a temporary failure: Cloro already dropped the task, so polling again cannot help.
+    ['DELIVERY_DEADLINE_EXCEEDED', 'cloro.task_dropped'],
+]);
+
+it('collects Meta AI with its search queries, and carries ChatGPT search queries only when reported', function (): void {
+    Http::fake([
+        'https://api.cloro.dev/v1/monitor/meta-ai' => Http::response(['success' => true, 'result' => [
+            'text' => 'Plausible is cookie-free.',
+            'sources' => [['position' => 1, 'url' => 'https://plausible.io/', 'label' => 'Plausible']],
+            'citationPills' => [['citationPillId' => 1, 'url' => 'https://matomo.org/gdpr', 'label' => 'Matomo GDPR', 'position' => 1]],
+            'searchQueries' => ['Plausible vs Matomo GDPR', ' Plausible vs Matomo GDPR ', 'Matomo consent'],
+            'searchSteps' => ['Comparing Plausible and Matomo'],
+        ]], 200, ['X-Credits-Charged' => '8']),
+        'https://api.cloro.dev/v1/monitor/chatgpt' => Http::sequence()
+            ->push(['success' => true, 'result' => [...cloroChatGpt(), 'searchQueries' => ['best crm 2026']]])
+            ->push(['success' => true, 'result' => [...cloroChatGpt(), 'searchQueries' => [], 'mapSearchQueries' => []]]),
+    ]);
+    config(['librarium.engines.options' => ['country' => 'US', 'state' => 'TX']]);
+
+    $run = Librarium::research('Plausible or Matomo?')->only(['meta-ai', 'chatgpt'])->options(['meta-ai' => ['priority' => 'live'], 'chatgpt' => ['priority' => 'live']])->run();
+
+    expect($run->result('meta-ai'))->toMatchArray([
+        'status' => 'done',
+        'observation' => 'surface',
+        'search_queries' => ['Plausible vs Matomo GDPR', 'Matomo consent'],
+        'citations' => [['url' => 'https://plausible.io/', 'title' => 'Plausible'], ['url' => 'https://matomo.org/gdpr', 'title' => 'Matomo GDPR']],
+    ])->and($run->result('meta-ai'))->not->toHaveKey('search_results')
+        ->and($run->result('chatgpt')['search_queries'])->toBe(['best crm 2026']);
+    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.cloro.dev/v1/monitor/meta-ai'
+        && $request->data() === ['prompt' => 'Plausible or Matomo?', 'country' => 'US', 'state' => 'TX', 'include' => ['markdown' => true]]);
+
+    $empty = Librarium::research('best crm')->only(['chatgpt'])->options(['chatgpt' => ['priority' => 'live']])->run()->result('chatgpt');
+    expect($empty['status'])->toBe('done')->and($empty)->not->toHaveKey('search_queries');
+});
+
+it('rejects a US state outside the US before any request', function (): void {
+    Http::fake();
+    config(['librarium.engines.options' => ['country' => 'GB', 'state' => 'TX']]);
+
+    expect(Librarium::research('q')->only(['meta-ai'])->run()->result('meta-ai')['error']['code'])->toBe('cloro.invalid_options');
+    Http::assertNothingSent();
+});
+
+it('treats Bing AI Mode sources as cited pages', function (): void {
+    Http::fake(['*' => Http::response(['success' => true, 'result' => [
+        'text' => 'Bing answer',
+        'sources' => [['position' => 1, 'url' => 'https://example.com/read', 'label' => 'Read']],
+        'citationPills' => [['url' => 'https://example.com/cited', 'label' => 'Cited']],
+    ]])]);
+
+    $result = Librarium::research('q')->only(['bing-ai-mode'])->options(['bing-ai-mode' => ['priority' => 'live']])->run()->result('bing-ai-mode');
+
+    expect(array_column($result['citations'], 'url'))->toBe(['https://example.com/read', 'https://example.com/cited'])
+        ->and($result)->not->toHaveKey('search_results');
+});
+
+it('runs the bing source as US Bing organic results from Cloro', function (): void {
+    config(['librarium.sources.bing' => ['key' => 'testing-cloro-key']]);
+    Http::fake(['https://api.cloro.dev/v1/monitor/bing' => Http::response(['success' => true, 'result' => [
+        'organicResults' => [['position' => 1, 'title' => 'Privacy-First Web Analytics', 'link' => 'https://clearanalytics.eu/', 'snippet' => 'Cookie-free.']],
+        'ads' => [['title' => 'Ad', 'link' => 'https://ads.example.com/']],
+    ]], 200, ['X-Credits-Charged' => '5'])]);
+
+    $result = Librarium::research('privacy-first analytics')->only(['bing'])->run()->result('bing');
+
+    expect($result['status'])->toBe('done')
+        ->and($result['observation'])->toBe('api')
+        ->and($result['answer'])->toBeNull()
+        ->and($result['provenance']['variant'])->toBe('cloro-bing-search')
+        ->and($result['citations'])->toBe([['url' => 'https://clearanalytics.eu/', 'title' => 'Privacy-First Web Analytics']]);
+    Http::assertSent(fn (Request $request): bool => $request->data() === ['query' => 'privacy-first analytics', 'country' => 'US']);
 });
 
 it('limits Bing AI Mode prompts by their URL-encoded length before any request', function (): void {
@@ -244,6 +333,7 @@ it('prices each priority in credits of one account-priced identity', function (s
     ['cloro-chatgpt', 'chatgpt', 5], ['cloro-chatgpt-live', 'chatgpt', 7],
     ['cloro-google-ai-overview', 'google-ai-overview', 5], ['cloro-bing-ai-mode-live', 'bing-ai-mode', 6],
     ['cloro-google-search', 'google-search', 5], ['cloro-google-news', 'google-news', 5],
+    ['cloro-meta-ai', 'meta-ai', 4], ['cloro-meta-ai-live', 'meta-ai', 6], ['cloro-bing-search', 'bing-search', 5],
 ]);
 
 /** @return array<string, mixed> */

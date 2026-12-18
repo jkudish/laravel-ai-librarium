@@ -19,13 +19,14 @@ use Jkudish\LaravelAiLibrarium\Responses\Enums\Personalization;
 use Jkudish\LaravelAiLibrarium\Responses\Enums\SourceKind;
 use Jkudish\LaravelAiLibrarium\Responses\ResearchResult;
 use Jkudish\LaravelAiLibrarium\Responses\ResultProvenance;
+use Jkudish\LaravelAiLibrarium\Responses\SearchResult;
 use Jkudish\LaravelAiLibrarium\Responses\Source;
 use stdClass;
 
 /**
- * Maps Cloro results to terminal values. The answer and its `sources` and
- * `citationPills` become the result; entities, fan-out queries, shopping
- * cards, ads and every other extra stay in the redacted evidence only.
+ * Maps Cloro results to terminal values. The answer, its cited pages and the
+ * engine's own search queries become the result; entities, shopping cards,
+ * ads and every other extra stay in the redacted evidence only.
  *
  * @internal
  */
@@ -48,7 +49,14 @@ final readonly class CloroResultMapper
             throw CloroDriver::invalidResponse('Cloro returned no answer for this surface.');
         }
 
-        $citations = $this->citations([...$this->records($data['sources'] ?? null), ...$this->records($data['citationPills'] ?? null)], CitationDerivation::CollectorExtracted);
+        $sources = $this->records($data['sources'] ?? null);
+        $pills = $this->records($data['citationPills'] ?? null);
+        // ChatGPT lists every page it read in `sources`; it cites its pills
+        // and the sources it links in the text (footnote: false).
+        $chatgpt = $sku === 'chatgpt';
+        $citations = $this->citations($chatgpt
+            ? [...$pills, ...array_values(array_filter($sources, static fn (array $source): bool => ($source['footnote'] ?? null) === false))]
+            : [...$sources, ...$pills], CitationDerivation::CollectorExtracted);
         $now = CarbonImmutable::now();
 
         return ResearchResult::make(
@@ -72,7 +80,51 @@ final readonly class CloroResultMapper
             completedAt: $now,
             model: $this->model($data['model'] ?? null),
             providerMeta: $meta,
+            searchResults: $chatgpt ? $this->searchResults($sources) : null,
+            searchQueries: in_array($sku, ['chatgpt', 'meta-ai'], true) ? $this->searchQueries($data['searchQueries'] ?? null) : null,
         );
+    }
+
+    /**
+     * @param  list<array<array-key, mixed>>  $sources
+     * @return Collection<int, SearchResult>
+     */
+    private function searchResults(array $sources): Collection
+    {
+        $results = [];
+        foreach ($sources as $source) {
+            $url = EvidenceUrl::sanitize($source['url'] ?? null);
+            if ($url === null) {
+                continue;
+            }
+            $results[] = new SearchResult(
+                url: $url,
+                title: $this->str($source['label'] ?? null),
+                snippet: $this->str($source['description'] ?? null),
+                publishedAt: $this->date($source['datePublished'] ?? null),
+            );
+        }
+
+        return collect($results);
+    }
+
+    /**
+     * Empty when the engine reported none: ChatGPT's mobile-web answers return
+     * [] because the format carries no stream metadata, so [] is not "none".
+     *
+     * @return list<string>|null
+     */
+    private function searchQueries(mixed $value): ?array
+    {
+        $queries = [];
+        foreach (is_array($value) && array_is_list($value) ? $value : [] as $query) {
+            $query = $this->str($query);
+            if ($query !== null && ! in_array($query, $queries, true)) {
+                $queries[] = $query;
+            }
+        }
+
+        return $queries === [] ? null : $queries;
     }
 
     /** @param array<array-key, mixed> $data */
@@ -149,6 +201,20 @@ final readonly class CloroResultMapper
         }
 
         return collect($citations);
+    }
+
+    /** Cloro sends ISO dates or display text such as "May 22, 2025"; only ISO dates count. */
+    private function date(mixed $value): ?CarbonImmutable
+    {
+        $date = $this->str($value);
+        if ($date === null || preg_match('/\A\d{4}-\d{2}-\d{2}/', $date) !== 1) {
+            return null;
+        }
+        try {
+            return CarbonImmutable::parse(strlen($date) === 10 ? $date.'T00:00:00Z' : $date)->utc();
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private function model(mixed $value): ?string
