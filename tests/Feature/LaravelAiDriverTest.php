@@ -434,7 +434,11 @@ it('maps citations from every SDK response step and the aggregate usage', functi
         new Meta('gemini', 'gemini-2.5-pro'),
     ))->withSteps(collect([
         sdkStep(
-            citations: [new UrlCitation('https://example.com/first', 'First source', 10, 20)],
+            citations: [
+                new UrlCitation('https://example.com/first', 'First source', 10, 20),
+                new UrlCitation('ftp://example.com/report', 'Non-web source'),
+                new UrlCitation('https://example.com/report?token=fixture', 'Private source'),
+            ],
             usage: new AiUsage(inputTokens: 10, outputTokens: 4),
         ),
         sdkStep(
@@ -463,6 +467,19 @@ it('maps citations from every SDK response step and the aggregate usage', functi
             'invocation_id' => 'invocation-123',
             'step_count' => 2,
         ]);
+});
+
+it('keeps only public web URLs in OpenAI search results', function (): void {
+    $results = (new ResearchResultMapper)->openAiSearchResults([[
+        'type' => 'web_search_call',
+        'action' => ['sources' => [
+            ['url' => 'https://example.com/public'],
+            ['url' => 'ftp://example.com/report'],
+            ['url' => 'https://example.com/report?token=fixture'],
+        ]],
+    ]]);
+
+    expect($results?->pluck('url')->all())->toBe(['https://example.com/public']);
 });
 
 it('keeps absent SDK usage unknown while preserving an explicitly reported zero', function (): void {
