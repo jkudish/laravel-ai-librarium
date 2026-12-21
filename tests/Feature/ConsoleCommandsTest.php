@@ -50,6 +50,31 @@ it('waits with per-source progress and prints the recovered report', function ()
     Http::assertSentCount(2);
 });
 
+it('prints provider text literally with terminal controls removed and preserves JSON', function (): void {
+    Sleep::fake();
+    $answer = "First\x07 line\n\t<info>Second line</info>";
+    $plain = "First line\n\t<info>Second line</info>";
+    Http::fake([
+        'https://api.openai.com/v1/responses' => Http::response(['id' => 'resp_console_text', 'status' => 'queued']),
+        'https://api.openai.com/v1/responses/resp_console_text' => Http::response([
+            'id' => 'resp_console_text', 'status' => 'completed', 'model' => 'gpt-6.1-sol',
+            'output' => [
+                ['type' => 'web_search_call', 'status' => 'completed', 'action' => ['type' => 'search']],
+                ['type' => 'message', 'content' => [['type' => 'output_text', 'text' => $answer, 'annotations' => [
+                    ['type' => 'url_citation', 'url' => 'https://example.org/report', 'title' => 'Report'],
+                ]]]],
+            ],
+        ]),
+    ]);
+
+    expect(Artisan::call('librarium:research', ['question' => 'q', '--deep' => true, '--only' => 'openai']))->toBe(0)
+        ->and(Artisan::output())->toContain($plain);
+    expect(Artisan::call('librarium:show', ['--source' => 'openai']))->toBe(0)
+        ->and(Artisan::output())->toBe($plain.PHP_EOL);
+    expect(Artisan::call('librarium:show', ['--source' => 'openai', '--json' => true]))->toBe(0)
+        ->and(json_decode(Artisan::output(), true, 512, JSON_THROW_ON_ERROR)['answer'])->toBe($answer);
+});
+
 it('detaches on a real SIGINT at a locked read or ordinary sleep and resumes without resubmitting', function (string $mode): void {
     if (! extension_loaded('pcntl') || ! is_dir('/proc/self')) {
         $this->markTestSkipped('The real signal proof requires Linux and pcntl.');
