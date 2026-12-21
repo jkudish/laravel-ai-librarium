@@ -7,6 +7,7 @@ namespace Jkudish\LaravelAiLibrarium\Drivers\LaravelAi;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Collection;
+use Jkudish\LaravelAiLibrarium\Drivers\EvidenceUrl;
 use Jkudish\LaravelAiLibrarium\Execution\DriverRequest;
 use Jkudish\LaravelAiLibrarium\Recovery\RecoveryRequest;
 use Jkudish\LaravelAiLibrarium\Responses\Citation;
@@ -87,12 +88,12 @@ final readonly class ResearchResultMapper
             }
             foreach ($block['citations'] as $item) {
                 if (! is_array($item) || ($item['type'] ?? null) !== 'web_search_result_location'
-                    || ! is_string($item['url'] ?? null) || $item['url'] === '') {
+                    || ($url = EvidenceUrl::sanitize($item['url'] ?? null)) === null) {
                     continue;
                 }
                 $citations[] = Citation::make(
                     derivation: CitationDerivation::ProviderReported,
-                    source: new Source(kind: SourceKind::WebPage, url: $item['url'], title: is_string($item['title'] ?? null) ? $item['title'] : null),
+                    source: new Source(kind: SourceKind::WebPage, url: $url, title: is_string($item['title'] ?? null) ? $item['title'] : null),
                 );
             }
         }
@@ -120,11 +121,11 @@ final readonly class ResearchResultMapper
             }
             $reported = true;
             foreach ($items as $item) {
-                if (! is_array($item) || ! is_string($item['url'] ?? null) || $item['url'] === '') {
+                if (! is_array($item) || ($url = EvidenceUrl::sanitize($item['url'] ?? null)) === null) {
                     continue;
                 }
                 $title = $item['title'] ?? data_get($item, 'content.title');
-                $results[] = new SearchResult(url: $item['url'], title: is_string($title) ? $title : null);
+                $results[] = new SearchResult(url: $url, title: is_string($title) ? $title : null);
             }
         }
 
@@ -146,8 +147,8 @@ final readonly class ResearchResultMapper
             }
             $reported = true;
             foreach ($sources as $source) {
-                if (is_array($source) && is_string($source['url'] ?? null) && $source['url'] !== '') {
-                    $results[] = new SearchResult(url: $source['url'], title: is_string($source['title'] ?? null) ? $source['title'] : null);
+                if (is_array($source) && ($url = EvidenceUrl::sanitize($source['url'] ?? null)) !== null) {
+                    $results[] = new SearchResult(url: $url, title: is_string($source['title'] ?? null) ? $source['title'] : null);
                 }
             }
         }
@@ -195,22 +196,24 @@ final readonly class ResearchResultMapper
         }
 
         return $citations
-            ->filter(static fn (mixed $citation): bool => $citation instanceof UrlCitation && filled(data_get($citation, 'url')))
-            ->unique(static fn (UrlCitation $citation): mixed => data_get($citation, 'url'))
-            ->map(function (UrlCitation $citation) use ($byteOffsets): Citation {
-                $url = data_get($citation, 'url');
+            ->map(function (mixed $citation) use ($byteOffsets): ?Citation {
+                if (! $citation instanceof UrlCitation || ($url = EvidenceUrl::sanitize(data_get($citation, 'url'))) === null) {
+                    return null;
+                }
                 $title = data_get($citation, 'title');
 
                 return Citation::make(
                     derivation: CitationDerivation::ProviderReported,
                     source: new Source(
                         kind: SourceKind::WebPage,
-                        url: is_string($url) ? $url : null,
+                        url: $url,
                         title: is_string($title) && $title !== '' ? $title : null,
                     ),
                     locator: $this->locator($citation, $byteOffsets),
                 );
             })
+            ->filter(static fn (?Citation $citation): bool => $citation !== null)
+            ->uniqueStrict(static fn (Citation $citation): ?string => $citation->source->url)
             ->values();
     }
 
