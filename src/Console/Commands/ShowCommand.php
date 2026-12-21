@@ -41,7 +41,7 @@ final class ShowCommand extends LibrariumCommand
                 if ($this->option('json')) {
                     $this->writeJson($result);
                 } else {
-                    $this->line($result['answer'] ?? json_encode($result['citations'], JSON_THROW_ON_ERROR), verbosity: null);
+                    $this->writeProviderText($result['answer'] ?? json_encode($result['citations'], JSON_THROW_ON_ERROR));
                 }
 
                 return self::SUCCESS;

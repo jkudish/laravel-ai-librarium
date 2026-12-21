@@ -36,7 +36,7 @@ abstract class LibrariumCommand extends Command
             foreach ($run->toArray()['results'] as $result) {
                 $this->line($result['source'].': '.$result['status']);
                 if ($result['answer'] !== null) {
-                    $this->output->writeln($result['answer'], OutputInterface::OUTPUT_RAW);
+                    $this->writeProviderText($result['answer']);
                 }
             }
             if ($run->status() === 'running') {
@@ -49,6 +49,12 @@ abstract class LibrariumCommand extends Command
             'partial' => self::EXIT_PARTIAL,
             default => self::SUCCESS,
         };
+    }
+
+    protected function writeProviderText(string $text): void
+    {
+        $text = preg_replace('/[\x00-\x08\x0B-\x1F\x7F-\x9F]/u', '', $text) ?? '';
+        $this->output->writeln($text, OutputInterface::OUTPUT_RAW);
     }
 
     /** @param array<string, mixed> $value */
