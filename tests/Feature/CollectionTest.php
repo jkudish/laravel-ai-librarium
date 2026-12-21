@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Jkudish\LaravelAiLibrarium\Collection\Enums\Operation;
+use Jkudish\LaravelAiLibrarium\Drivers\DataForSeo\DataForSeoCredential;
 use Jkudish\LaravelAiLibrarium\Events\ResearchCompleted;
 use Jkudish\LaravelAiLibrarium\Exceptions\DriverException;
 use Jkudish\LaravelAiLibrarium\Execution\DriverRequest;
@@ -49,6 +50,22 @@ it('stores automatically redacted evidence without exposing it in the public Run
     Event::assertDispatched(ResearchCompleted::class, fn (ResearchCompleted $event): bool => ! str_contains(json_encode($event->run), 'credential'));
     Log::shouldNotHaveReceived('error');
     expect(Librarium::find($run->id())->evidence('collected'))->toBe($run->evidence('collected'));
+});
+
+it('redacts composite provider credentials from captured errors', function (): void {
+    $login = 'fixture@example.test';
+    $password = 'fixture:password';
+    $basic = base64_encode($login.':'.$password);
+    config(['librarium.sources.collected.key' => DataForSeoCredential::encode($login, $password)]);
+    FakeRuntimeDriver::$outcomes['collected-quick'] = [function (DriverRequest $request) use ($login, $password, $basic): never {
+        $request->captureResponse(new Response(new PsrResponse(429, ['Content-Type' => 'application/json'], json_encode([
+            'message' => "Details: {$login}, {$password}, Basic {$basic}",
+        ], JSON_THROW_ON_ERROR))), Operation::Inline);
+        throw new DriverException('test.rate_limited', 'Safe provider failure.', false);
+    }];
+
+    $run = Librarium::research('Research')->only(['collected'])->run();
+    expect($run->evidence('collected')[0]['body'])->toContain('Details: [REDACTED], [REDACTED], Basic [REDACTED]');
 });
 
 it('keeps Anthropic rate-limit remaining and reset headers and drops its other headers', function (): void {
