@@ -300,13 +300,11 @@ final readonly class ResponseRedactor
     {
         $values = [$credential];
         $decoded = base64_decode($credential, true);
-        if (is_string($decoded) && $decoded !== '' && base64_encode($decoded) === $credential) {
-            $parts = DataForSeoCredential::decode($credential);
-            if ($parts === null) {
-                array_push($values, $decoded, ...explode(':', $decoded));
-            } else {
-                array_push($values, $decoded, implode(':', $parts), ...$parts);
-            }
+        $parts = DataForSeoCredential::decode($credential);
+        if ($parts !== null) {
+            array_push($values, implode("\0", $parts), implode(':', $parts), ...$parts);
+        } elseif (is_string($decoded) && $decoded !== '' && base64_encode($decoded) === $credential) {
+            array_push($values, $decoded, ...explode(':', $decoded));
         }
         $forms = [];
         foreach (array_filter($values, static fn (string $value): bool => $value !== '') as $value) {
