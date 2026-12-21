@@ -51,6 +51,27 @@ it('stores automatically redacted evidence without exposing it in the public Run
     expect(Librarium::find($run->id())->evidence('collected'))->toBe($run->evidence('collected'));
 });
 
+it('redacts composite provider credentials from captured errors', function (bool $legacy, bool $padded): void {
+    $login = 'fixture@example.test';
+    $password = $legacy ? 'fixture-password' : 'fixture:password';
+    $basic = base64_encode($login.':'.$password);
+    $credential = $legacy ? $basic : base64_encode($login."\0".$password);
+    config(['librarium.sources.collected.key' => $padded ? $credential : rtrim($credential, '=')]);
+    FakeRuntimeDriver::$outcomes['collected-quick'] = [function (DriverRequest $request) use ($login, $password, $basic): never {
+        $request->captureResponse(new Response(new PsrResponse(429, ['Content-Type' => 'application/json'], json_encode([
+            'message' => "Details: {$login}, {$password}, Basic {$basic}",
+        ], JSON_THROW_ON_ERROR))), Operation::Inline);
+        throw new DriverException('test.rate_limited', 'Safe provider failure.', false);
+    }];
+
+    $run = Librarium::research('Research')->only(['collected'])->run();
+    expect($run->evidence('collected')[0]['body'])->toContain('Details: [REDACTED], [REDACTED], Basic [REDACTED]');
+})->with([
+    'legacy Basic' => [true, true],
+    'padded composite' => [false, true],
+    'unpadded composite' => [false, false],
+]);
+
 it('keeps Anthropic rate-limit remaining and reset headers and drops its other headers', function (): void {
     $kept = [];
     foreach (['requests', 'tokens', 'input-tokens', 'output-tokens'] as $limit) {
